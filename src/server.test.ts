@@ -162,4 +162,25 @@ describe('HTTP API', () => {
     const svgContent = badge.text || (badge.body && badge.body.toString());
     expect(svgContent).toContain('Tested 100');
   });
+
+  it('exposes llm_mode and gemini-2.5-flash default in /api/health and X-LIT-Mode headers', async () => {
+    const health = await request(app).get('/api/health');
+    expect(health.status).toBe(200);
+    expect(health.body.llm_mode).toBe('mock');
+    expect(health.body.gemini_model).toBe('gemini-2.5-flash');
+    expect(health.body.upstream_configured).toBe(false);
+
+    const analyze = await request(app).post('/api/analyze').send({ text: 'Jein' });
+    expect(analyze.status).toBe(200);
+    expect(analyze.headers['x-lit-mode']).toBe('mock');
+    expect(analyze.body.mode).toBe('mock');
+
+    const chat = await request(app)
+      .post('/v1/chat/completions')
+      .send({ messages: [{ role: 'user', content: 'Привет!' }] });
+    expect(chat.status).toBe(200);
+    expect(chat.headers['x-lit-mode']).toBe('mock');
+    expect(chat.headers['x-lit-bypassed']).toBe('true');
+    expect(chat.headers['x-lit-bypass-reason']).toBe('below_min_length');
+  });
 });

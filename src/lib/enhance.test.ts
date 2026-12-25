@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { enhancePrompt, optimizePrompt } from './enhance';
+import { clearPromptOptimizationCache, countTokens, enhancePrompt, optimizePrompt } from './enhance';
 
 beforeEach(() => {
   delete process.env.GEMINI_API_KEY;
+  clearPromptOptimizationCache();
 });
 
 describe('enhancePrompt mock fallback (no API key)', () => {
@@ -82,5 +83,19 @@ describe('optimizePrompt and token estimator (Token Saver)', () => {
     expect(res.english_prompt).toBeTruthy();
     expect(res.token_stats.original_claude_tokens).toBeGreaterThan(0);
     expect(res.full_optimized_prompt).toContain(res.english_prompt);
+    expect(res.mode).toBe('mock');
+    expect(res.token_stats.tokenizer).toBe('gpt-tokenizer');
+  });
+
+  it('uses real gpt-tokenizer and reports cache_hit on repeated calls', async () => {
+    const prompt = 'Напиши вежливый отказ клиенту без потери хороших отношений';
+    const first = await optimizePrompt(prompt, 'Russian');
+    expect(first.cache_hit).toBe(false);
+    expect(first.token_stats.tokenizer).toBe('gpt-tokenizer');
+    expect(first.token_stats.original_gpt_tokens).toBe(countTokens(prompt).gpt);
+
+    const second = await optimizePrompt(prompt, 'Russian');
+    expect(second.cache_hit).toBe(true);
+    expect(second.token_stats.middleware_tokens_used).toBe(0);
   });
 });

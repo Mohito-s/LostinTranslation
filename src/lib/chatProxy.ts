@@ -1,11 +1,14 @@
-import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import logger from './logger';
-import { optimizePrompt, OptimizePromptResponse } from './enhance';
+import { countTokens, optimizePrompt, OptimizePromptResponse } from './enhance';
+import { ExecutionMode, getGeminiClient, getGeminiModel } from './geminiClient';
 
 export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | Array<Record<string, any>> | null;
+  name?: string;
+  tool_call_id?: string;
+  tool_calls?: any[];
 }
 
 export interface ChatCompletionRequest {
@@ -14,6 +17,26 @@ export interface ChatCompletionRequest {
   temperature?: number;
   max_tokens?: number;
   stream?: boolean;
+  tools?: any[];
+  tool_choice?: any;
+  response_format?: Record<string, any>;
+}
+
+export type UpstreamEngine = 'openai-compatible' | 'gemini' | 'mock';
+
+export interface LitBridgeMetadata {
+  mode: ExecutionMode;
+  upstream: UpstreamEngine;
+  bypassed: boolean;
+  bypass_reason?: string;
+  original_prompt?: string;
+  optimized_prompt?: string;
+  tokens_saved: number;
+  saved_percent: number;
+  middleware_tokens_used: number;
+  net_tokens_saved: number;
+  cache_hit: boolean;
+  cultural_nuances: string[];
 }
 
 export interface ChatCompletionResponse {
@@ -25,35 +48,71 @@ export interface ChatCompletionResponse {
     index: number;
     message: {
       role: 'assistant';
-      content: string;
+      content: string | null;
+      tool_calls?: any[];
     };
-    finish_reason: 'stop' | 'length';
+    finish_reason: 'stop' | 'length' | 'tool_calls';
   }>;
   usage: {
     prompt_tokens: number;
     completion_tokens: number;
     total_tokens: number;
   };
-  lit_bridge?: {
-    original_prompt: string;
-    optimized_prompt: string;
-    tokens_saved: number;
-    saved_percent: number;
-    cultural_nuances: string[];
-  };
+  lit_bridge?: LitBridgeMetadata;
 }
 
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+export interface UpstreamConfig {
+  baseUrl: string;
+  apiKey: string;
+}
+
+export function getUpstreamConfig(): UpstreamConfig | null {
+  const rawBaseUrl = process.env.UPSTREAM_BASE_URL?.trim();
+  const apiKey = (process.env.UPSTREAM_API_KEY || process.env.OPENAI_API_KEY || '').trim();
+
+  if (!rawBaseUrl && !apiKey) {
+    return null;
+  }
+
+  const baseUrl = (rawBaseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  return { baseUrl, apiKey };
+}
+
+export function hasUpstreamConfig(): boolean {
+  return getUpstreamConfig() !== null;
+}
+
+export function shouldOptimizeMessage(text: string): { optimize: boolean; reason?: string } {
+  const trimmed = text.trim();
+  const minChars = Number(process.env.LIT_MIN_OPTIMIZE_CHARS || 80);
+
+  if (trimmed.length < minChars) {
+    return { optimize: false, reason: 'below_min_length' };
+  }
+
+  // Skip raw JSON payloads or messages dominated by fenced code blocks
+  if (
+    (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+    (trimmed.startsWith('[') && trimmed.endsWith(']'))
+  ) {
+    return { optimize: false, reason: 'code_or_json' };
+  }
+
+  const codeBlocks = trimmed.match(/```[\s\S]*?```/g);
+  if (codeBlocks) {
+    const codeLen = codeBlocks.reduce((sum, block) => sum + block.length, 0);
+    if (codeLen / trimmed.length > 0.5) {
+      return { optimize: false, reason: 'code_or_json' };
+    }
+  }
+
+  // Skip predominantly Latin / English prompts (no Cyrillic/CJK/etc. token penalty)
+  const nonAsciiCount = (trimmed.match(/[^\x00-\x7F]/g) || []).length;
+  if (nonAsciiCount / trimmed.length < 0.15) {
+    return { optimize: false, reason: 'already_latin' };
+  }
+
+  return { optimize: true };
 }
 
 function getMockCompletionResponse(promptText: string): string {
@@ -70,11 +129,50 @@ function getMockCompletionResponse(promptText: string): string {
   return 'Ваш запрос успешно обработан через семантический шлюз LostInTranslation. Задача выполнена с полным сохранением исходного намерения и культурного регистра.';
 }
 
+function buildBridgeMetadata(
+  mode: ExecutionMode,
+  upstream: UpstreamEngine,
+  optimized: OptimizePromptResponse | null,
+  bypassReason?: string
+): LitBridgeMetadata {
+  if (optimized) {
+    return {
+      mode,
+      upstream,
+      bypassed: false,
+      original_prompt: optimized.original_prompt,
+      optimized_prompt: optimized.full_optimized_prompt,
+      tokens_saved: optimized.token_stats.saved_gpt_tokens,
+      saved_percent: optimized.token_stats.saved_gpt_percent,
+      middleware_tokens_used: optimized.token_stats.middleware_tokens_used,
+      net_tokens_saved: optimized.token_stats.net_gpt_tokens_saved,
+      cache_hit: optimized.cache_hit,
+      cultural_nuances: optimized.cultural_nuances_preserved,
+    };
+  }
+  return {
+    mode,
+    upstream,
+    bypassed: true,
+    bypass_reason: bypassReason || 'no_user_string_message',
+    tokens_saved: 0,
+    saved_percent: 0,
+    middleware_tokens_used: 0,
+    net_tokens_saved: 0,
+    cache_hit: false,
+    cultural_nuances: [],
+  };
+}
+
 export async function processChatCompletion(
   reqBody: ChatCompletionRequest
 ): Promise<{
   completion: ChatCompletionResponse;
   optimized: OptimizePromptResponse | null;
+  mode: ExecutionMode;
+  bypassed: boolean;
+  bypassReason?: string;
+  upstreamStream?: Response;
 }> {
   if (!reqBody.messages || !Array.isArray(reqBody.messages) || reqBody.messages.length === 0) {
     throw new Error('Messages array is required and must not be empty');
@@ -82,83 +180,137 @@ export async function processChatCompletion(
 
   const model = reqBody.model || 'gpt-4o';
   const messagesClone = reqBody.messages.map(m => ({ ...m }));
-  
-  // Find the last user message to optimize
+
+  // Find the last user message and decide whether to optimize or bypass
   let optimized: OptimizePromptResponse | null = null;
+  let bypassed = false;
+  let bypassReason: string | undefined;
   const lastUserIndex = messagesClone.map(m => m.role).lastIndexOf('user');
-  
+
   if (lastUserIndex !== -1 && typeof messagesClone[lastUserIndex].content === 'string') {
-    const rawUserText = messagesClone[lastUserIndex].content;
-    optimized = await optimizePrompt(rawUserText, 'Russian');
-    // Substitute with high-density English + Reply in Russian directive
-    messagesClone[lastUserIndex].content = optimized.full_optimized_prompt;
+    const rawUserText = messagesClone[lastUserIndex].content as string;
+    const check = shouldOptimizeMessage(rawUserText);
+    if (check.optimize) {
+      optimized = await optimizePrompt(rawUserText, 'Russian');
+      messagesClone[lastUserIndex].content = optimized.full_optimized_prompt;
+    } else {
+      bypassed = true;
+      bypassReason = check.reason;
+    }
+  } else {
+    bypassed = true;
+    bypassReason = 'no_user_string_message';
   }
 
-  const promptTokens = optimized 
-    ? optimized.token_stats.optimized_gpt_tokens 
-    : Math.round((messagesClone[0]?.content?.length || 10) * 0.25);
-
-  let replyContent = '';
-
-  // 1. If real OPENAI_API_KEY is configured, forward to OpenAI
-  if (process.env.OPENAI_API_KEY) {
+  // 1. If OpenAI-compatible upstream (OpenAI / OpenRouter / Ollama / Groq) is configured
+  const upstreamConfig = getUpstreamConfig();
+  if (upstreamConfig) {
     try {
-      const openAiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (upstreamConfig.apiKey) {
+        headers['Authorization'] = `Bearer ${upstreamConfig.apiKey}`;
+      }
+
+      const upstreamPayload: Record<string, any> = {
+        model,
+        messages: messagesClone,
+        temperature: reqBody.temperature ?? 0.7,
+      };
+      if (reqBody.max_tokens !== undefined) upstreamPayload.max_tokens = reqBody.max_tokens;
+      if (reqBody.tools !== undefined) upstreamPayload.tools = reqBody.tools;
+      if (reqBody.tool_choice !== undefined) upstreamPayload.tool_choice = reqBody.tool_choice;
+      if (reqBody.response_format !== undefined) upstreamPayload.response_format = reqBody.response_format;
+      if (reqBody.stream) upstreamPayload.stream = true;
+
+      const upstreamRes = await fetch(`${upstreamConfig.baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: messagesClone,
-          temperature: reqBody.temperature ?? 0.7,
-          max_tokens: reqBody.max_tokens
-        })
+        headers,
+        body: JSON.stringify(upstreamPayload),
       });
 
-      if (openAiRes.ok) {
-        const data = await openAiRes.json() as any;
-        if (optimized) {
-          data.lit_bridge = {
-            original_prompt: optimized.original_prompt,
-            optimized_prompt: optimized.full_optimized_prompt,
-            tokens_saved: optimized.token_stats.saved_gpt_tokens,
-            saved_percent: optimized.token_stats.saved_gpt_percent,
-            cultural_nuances: optimized.cultural_nuances_preserved
+      if (upstreamRes.ok) {
+        if (reqBody.stream && upstreamRes.body) {
+          const placeholder: ChatCompletionResponse = {
+            id: `chatcmpl-${crypto.randomBytes(12).toString('hex')}`,
+            object: 'chat.completion',
+            created: Math.floor(Date.now() / 1000),
+            model,
+            choices: [],
+            usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+            lit_bridge: buildBridgeMetadata('live', 'openai-compatible', optimized, bypassReason),
+          };
+          return {
+            completion: placeholder,
+            optimized,
+            mode: 'live',
+            bypassed,
+            bypassReason,
+            upstreamStream: upstreamRes,
           };
         }
-        return { completion: data, optimized };
+
+        const data = (await upstreamRes.json()) as ChatCompletionResponse;
+        data.lit_bridge = buildBridgeMetadata('live', 'openai-compatible', optimized, bypassReason);
+        return {
+          completion: data,
+          optimized,
+          mode: 'live',
+          bypassed,
+          bypassReason,
+        };
       }
+      logger.warn({ status: upstreamRes.status, baseUrl: upstreamConfig.baseUrl }, 'Upstream returned non-OK status, falling back');
     } catch (err) {
-      logger.error({ err }, 'Error forwarding to OpenAI in chatProxy, falling back to local engine');
+      logger.error({ err, baseUrl: upstreamConfig.baseUrl }, 'Error forwarding to upstream in chatProxy, falling back');
     }
   }
 
   // 2. If GEMINI_API_KEY is configured, use Gemini to fulfill completion
+  let replyContent = '';
+  let executionMode: ExecutionMode = 'mock';
+  let upstreamEngine: UpstreamEngine = 'mock';
+
+  const lastUserContent =
+    lastUserIndex !== -1 && typeof messagesClone[lastUserIndex].content === 'string'
+      ? (messagesClone[lastUserIndex].content as string)
+      : '';
+
   const gemini = getGeminiClient();
   if (gemini) {
     try {
-      const contents = messagesClone.map(m => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n');
-      const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const contents = messagesClone
+        .map(m => `${m.role.toUpperCase()}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
+        .join('\n\n');
       const genRes = await gemini.models.generateContent({
-        model: geminiModel,
+        model: getGeminiModel(),
         contents,
         config: {
-          systemInstruction: 'You are an OpenAI-compatible completion engine. Respond directly with the assistant reply.'
-        }
+          systemInstruction: 'You are an OpenAI-compatible completion engine. Respond directly with the assistant reply.',
+        },
       });
-      replyContent = genRes.text || getMockCompletionResponse(messagesClone[lastUserIndex]?.content || '');
+      if (genRes.text) {
+        replyContent = genRes.text;
+        executionMode = 'live';
+        upstreamEngine = 'gemini';
+      } else {
+        replyContent = getMockCompletionResponse(lastUserContent);
+      }
     } catch (err) {
       logger.error({ err }, 'Error calling Gemini in chatProxy, using deterministic fallback');
-      replyContent = getMockCompletionResponse(messagesClone[lastUserIndex]?.content || '');
+      replyContent = getMockCompletionResponse(lastUserContent);
     }
   } else {
     // 3. Deterministic high-quality mock response
-    replyContent = getMockCompletionResponse(messagesClone[lastUserIndex]?.content || '');
+    replyContent = getMockCompletionResponse(lastUserContent);
   }
 
-  const completionTokens = Math.max(1, Math.round(replyContent.length * 0.40));
+  const fullPromptText = messagesClone
+    .map(m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content || '')))
+    .join('\n');
+  const promptTokens = Math.max(1, countTokens(fullPromptText).gpt);
+  const completionTokens = Math.max(1, countTokens(replyContent).gpt);
   const completionId = `chatcmpl-${crypto.randomBytes(12).toString('hex')}`;
 
   const completion: ChatCompletionResponse = {
@@ -171,24 +323,24 @@ export async function processChatCompletion(
         index: 0,
         message: {
           role: 'assistant',
-          content: replyContent
+          content: replyContent,
         },
-        finish_reason: 'stop'
-      }
+        finish_reason: 'stop',
+      },
     ],
     usage: {
       prompt_tokens: promptTokens,
       completion_tokens: completionTokens,
-      total_tokens: promptTokens + completionTokens
+      total_tokens: promptTokens + completionTokens,
     },
-    lit_bridge: optimized ? {
-      original_prompt: optimized.original_prompt,
-      optimized_prompt: optimized.full_optimized_prompt,
-      tokens_saved: optimized.token_stats.saved_gpt_tokens,
-      saved_percent: optimized.token_stats.saved_gpt_percent,
-      cultural_nuances: optimized.cultural_nuances_preserved
-    } : undefined
+    lit_bridge: buildBridgeMetadata(executionMode, upstreamEngine, optimized, bypassReason),
   };
 
-  return { completion, optimized };
+  return {
+    completion,
+    optimized,
+    mode: executionMode,
+    bypassed,
+    bypassReason,
+  };
 }

@@ -38,7 +38,8 @@ import {
 } from './src/lib/auth';
 import { analyzeText, compareTranslation } from './src/lib/analyze';
 import { enhancePrompt, optimizePrompt } from './src/lib/enhance';
-import { processChatCompletion } from './src/lib/chatProxy';
+import { hasUpstreamConfig, processChatCompletion } from './src/lib/chatProxy';
+import { getGeminiModel, hasLiveGeminiKey } from './src/lib/geminiClient';
 import { checkRateLimit } from './src/lib/rateLimit';
 import { getBenchmarkSummary, generateMarketingDraft, generateSvgBadge } from './src/lib/growth';
 
@@ -120,7 +121,14 @@ export async function createApp() {
   // ==========================================
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      uptime: process.uptime(),
+      timestamp: new Date().toISOString(),
+      llm_mode: hasLiveGeminiKey() ? 'live' : 'mock',
+      gemini_model: getGeminiModel(),
+      upstream_configured: hasUpstreamConfig(),
+    });
   });
 
   // ==========================================
@@ -302,7 +310,8 @@ export async function createApp() {
         ipAddress: ip
       });
 
-      // Append rate limit headers
+      // Append rate limit & mode headers
+      res.setHeader('X-LIT-Mode', result.mode);
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
       res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
       
@@ -369,7 +378,8 @@ export async function createApp() {
         ipAddress: ip
       });
 
-      // Append rate limit headers
+      // Append rate limit & mode headers
+      res.setHeader('X-LIT-Mode', result.mode);
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
       res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
 
@@ -441,7 +451,8 @@ export async function createApp() {
         ipAddress: ip
       });
 
-      // Append rate limit headers
+      // Append rate limit & mode headers
+      res.setHeader('X-LIT-Mode', result.mode);
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
       res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
 
@@ -506,6 +517,8 @@ export async function createApp() {
         });
       }
 
+      res.setHeader('X-LIT-Mode', result.mode);
+      res.setHeader('X-LIT-Cache-Hit', String(result.cache_hit));
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
       res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
       res.json(result);
@@ -565,7 +578,7 @@ export async function createApp() {
         return;
       }
 
-      const { completion, optimized } = await processChatCompletion(req.body);
+      const { completion, optimized, mode, bypassed, bypassReason, upstreamStream } = await processChatCompletion(req.body);
 
       // Save to usage log if key is provided
       if (activeKeyObj) {
@@ -580,10 +593,18 @@ export async function createApp() {
         });
       }
 
+      res.setHeader('X-LIT-Mode', mode);
+      res.setHeader('X-LIT-Bypassed', String(bypassed));
+      if (bypassReason) {
+        res.setHeader('X-LIT-Bypass-Reason', bypassReason);
+      }
       if (optimized) {
         res.setHeader('X-LIT-Tokens-Saved', String(optimized.token_stats.saved_gpt_tokens));
         res.setHeader('X-LIT-Tokens-Saved-Percent', `${optimized.token_stats.saved_gpt_percent}%`);
         res.setHeader('X-LIT-Optimized', 'true');
+        res.setHeader('X-LIT-Cache-Hit', String(optimized.cache_hit));
+      } else {
+        res.setHeader('X-LIT-Optimized', 'false');
       }
 
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
@@ -594,6 +615,22 @@ export async function createApp() {
         res.setHeader('Content-Type', 'text/event-stream');
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
+
+        // Pipe real SSE stream from OpenAI-compatible upstream directly
+        if (upstreamStream && upstreamStream.body) {
+          const reader = upstreamStream.body.getReader();
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              res.write(Buffer.from(value));
+            }
+          } finally {
+            reader.releaseLock();
+            res.end();
+          }
+          return;
+        }
 
         const content = completion.choices[0]?.message?.content || '';
         const id = completion.id;

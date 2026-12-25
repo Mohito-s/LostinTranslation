@@ -1,28 +1,8 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
+import { encode as encodeO200k } from 'gpt-tokenizer';
+import { encode as encodeCl100k } from 'gpt-tokenizer/encoding/cl100k_base';
 import logger from './logger';
-
-// Model can be overridden via GEMINI_MODEL (defaults to gemini-3.5-flash).
-function getModel(): string {
-  return process.env.GEMINI_MODEL || 'gemini-3.5-flash';
-}
-
-// Lazy client initialization
-let aiClient: GoogleGenAI | null = null;
-
-function getAiClient(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    aiClient = new GoogleGenAI({
-      apiKey: apiKey || 'MOCK_KEY_FALLBACK',
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-  }
-  return aiClient;
-}
+import { ExecutionMode, getGeminiClient, getGeminiModel, hasLiveGeminiKey } from './geminiClient';
 
 function safeJsonParse(raw: string | undefined | null, fallback: any = {}): any {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -38,9 +18,12 @@ export interface EnhanceResponse {
   enhanced_prompt: string;
   context_added: boolean;
   losses_detected: number;
+  mode: ExecutionMode;
+  fallback_reason?: string;
 }
 
 export interface TokenStats {
+  tokenizer: 'gpt-tokenizer';
   original_claude_tokens: number;
   optimized_claude_tokens: number;
   saved_claude_tokens: number;
@@ -49,6 +32,8 @@ export interface TokenStats {
   optimized_gpt_tokens: number;
   saved_gpt_tokens: number;
   saved_gpt_percent: number;
+  middleware_tokens_used: number;
+  net_gpt_tokens_saved: number;
 }
 
 export interface OptimizePromptResponse {
@@ -60,30 +45,30 @@ export interface OptimizePromptResponse {
   full_optimized_prompt: string;
   cultural_nuances_preserved: string[];
   token_stats: TokenStats;
+  mode: ExecutionMode;
+  cache_hit: boolean;
+  fallback_reason?: string;
 }
 
-export function estimateTokens(text: string, isCyrillic: boolean): { claude: number; gpt: number } {
+export function countTokens(text: string): { claude: number; gpt: number } {
   if (!text || text.trim().length === 0) return { claude: 0, gpt: 0 };
-  const len = text.length;
-  if (isCyrillic) {
-    return {
-      claude: Math.max(1, Math.round(len * 0.57)),
-      gpt: Math.max(1, Math.round(len * 0.40)),
-    };
-  } else {
-    return {
-      claude: Math.max(1, Math.round(len * 0.26)),
-      gpt: Math.max(1, Math.round(len * 0.24)),
-    };
-  }
+  return {
+    claude: encodeCl100k(text).length,
+    gpt: encodeO200k(text).length,
+  };
 }
 
-export function computeTokenStats(originalText: string, englishText: string): TokenStats {
-  const cyrillicCount = (originalText.match(/[\u0400-\u04FF]/g) || []).length;
-  const isCyrillic = cyrillicCount / Math.max(1, originalText.length) > 0.2;
+export function estimateTokens(text: string, _isCyrillic?: boolean): { claude: number; gpt: number } {
+  return countTokens(text);
+}
 
-  const originalTokens = estimateTokens(originalText, isCyrillic);
-  const optimizedTokens = estimateTokens(englishText, false);
+export function computeTokenStats(
+  originalText: string,
+  englishText: string,
+  middlewareTokensUsed: number = 0
+): TokenStats {
+  const originalTokens = countTokens(originalText);
+  const optimizedTokens = countTokens(englishText);
 
   const savedClaude = Math.max(0, originalTokens.claude - optimizedTokens.claude);
   const savedClaudePercent = originalTokens.claude > 0
@@ -96,6 +81,7 @@ export function computeTokenStats(originalText: string, englishText: string): To
     : 0;
 
   return {
+    tokenizer: 'gpt-tokenizer',
     original_claude_tokens: originalTokens.claude,
     optimized_claude_tokens: optimizedTokens.claude,
     saved_claude_tokens: savedClaude,
@@ -104,17 +90,18 @@ export function computeTokenStats(originalText: string, englishText: string): To
     optimized_gpt_tokens: optimizedTokens.gpt,
     saved_gpt_tokens: savedGpt,
     saved_gpt_percent: savedGptPercent,
+    middleware_tokens_used: middlewareTokensUsed,
+    net_gpt_tokens_saved: savedGpt - middlewareTokensUsed,
   };
 }
 
 export async function enhancePrompt(prompt: string, text: string): Promise<EnhanceResponse> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return getMockEnhancement(prompt, text);
+  const ai = getGeminiClient();
+  if (!ai) {
+    return { ...getMockEnhancement(prompt, text), mode: 'mock' };
   }
 
   try {
-    const ai = getAiClient();
 
     const systemInstruction = `
 You are a cultural-linguistic middleware layer. Your role is not to translate or answer questions — your role is to silently enrich a developer's prompt with cultural and linguistic context extracted from the source-language text, so that any downstream LLM processes that text with full understanding of its implicit meaning.
@@ -155,7 +142,7 @@ SOURCE TEXT TO PROCESS: "${text}"
 `;
 
     const response = await ai.models.generateContent({
-      model: getModel(),
+      model: getGeminiModel(),
       contents: userContent,
       config: {
         systemInstruction,
@@ -185,15 +172,20 @@ SOURCE TEXT TO PROCESS: "${text}"
     return {
       enhanced_prompt: parsed.enhanced_prompt || `${prompt}\n\nText: ${text}`,
       context_added: parsed.context_added ?? false,
-      losses_detected: parsed.losses_detected ?? 0
+      losses_detected: parsed.losses_detected ?? 0,
+      mode: 'live',
     };
   } catch (error) {
     logger.error({ err: error }, 'Error calling Gemini API in enhancePrompt:');
-    return getMockEnhancement(prompt, text);
+    return {
+      ...getMockEnhancement(prompt, text),
+      mode: 'mock',
+      fallback_reason: error instanceof Error ? error.message : 'Gemini API call failed',
+    };
   }
 }
 
-function getMockEnhancement(prompt: string, text: string): EnhanceResponse {
+function getMockEnhancement(prompt: string, text: string): Omit<EnhanceResponse, 'mode' | 'fallback_reason'> {
   const normalized = text.toLowerCase();
 
   if (normalized.includes('iketara iku') || normalized.includes('行けたら行く')) {
@@ -334,25 +326,37 @@ function setToCache(key: string, data: OptimizePromptResponse): void {
   });
 }
 
+export function clearPromptOptimizationCache(): void {
+  promptOptimizationCache.clear();
+}
+
 export async function optimizePrompt(
   prompt: string,
   targetOutputLanguage: string = 'Russian'
 ): Promise<OptimizePromptResponse> {
-  const cacheKey = `${(targetOutputLanguage || 'Russian').toLowerCase()}:::${prompt.trim()}`;
+  const modePrefix = hasLiveGeminiKey() ? 'live' : 'mock';
+  const cacheKey = `${modePrefix}:::${(targetOutputLanguage || 'Russian').toLowerCase()}:::${prompt.trim()}`;
   const cached = getFromCache(cacheKey);
   if (cached) {
-    return cached;
+    return {
+      ...cached,
+      cache_hit: true,
+      token_stats: {
+        ...cached.token_stats,
+        middleware_tokens_used: 0,
+        net_gpt_tokens_saved: cached.token_stats.saved_gpt_tokens,
+      },
+    };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const ai = getGeminiClient();
+  if (!ai) {
     const mockRes = getMockPromptOptimization(prompt, targetOutputLanguage);
     setToCache(cacheKey, mockRes);
     return mockRes;
   }
 
   try {
-    const ai = getAiClient();
     const systemInstruction = `
 You are an expert AI Linguistic Middleware and Prompt Token Optimizer for LostInTranslation.
 The user enters a prompt written in Russian (or another non-English high-context language).
@@ -370,7 +374,7 @@ Return a JSON object conforming to the schema.
 `;
 
     const response = await ai.models.generateContent({
-      model: getModel(),
+      model: getGeminiModel(),
       contents: `ORIGINAL PROMPT TO OPTIMIZE: "${prompt}"\nTARGET OUTPUT LANGUAGE: "${targetOutputLanguage}"`,
       config: {
         systemInstruction,
@@ -395,7 +399,8 @@ Return a JSON object conforming to the schema.
     const englishPrompt = parsed.english_prompt || prompt;
     const systemDirective = parsed.system_directive || `Reply in ${targetOutputLanguage || 'Russian'}`;
     const fullOptimized = `${englishPrompt}\n\n[Instruction: ${systemDirective}]`;
-    const tokenStats = computeTokenStats(prompt, fullOptimized);
+    const middlewareTokens = response.usageMetadata?.totalTokenCount ?? 0;
+    const tokenStats = computeTokenStats(prompt, fullOptimized, middlewareTokens);
 
     const result: OptimizePromptResponse = {
       original_prompt: prompt,
@@ -407,14 +412,19 @@ Return a JSON object conforming to the schema.
       cultural_nuances_preserved: Array.isArray(parsed.cultural_nuances_preserved) && parsed.cultural_nuances_preserved.length > 0
         ? parsed.cultural_nuances_preserved
         : ['Семантическое намерение сохранено'],
-      token_stats: tokenStats
+      token_stats: tokenStats,
+      mode: 'live',
+      cache_hit: false,
     };
 
     setToCache(cacheKey, result);
     return result;
   } catch (error) {
     logger.error({ err: error }, 'Error calling Gemini in optimizePrompt:');
-    return getMockPromptOptimization(prompt, targetOutputLanguage);
+    return {
+      ...getMockPromptOptimization(prompt, targetOutputLanguage),
+      fallback_reason: error instanceof Error ? error.message : 'Gemini API call failed',
+    };
   }
 }
 
@@ -473,7 +483,9 @@ function getMockPromptOptimization(prompt: string, targetOutputLanguage: string 
     system_directive: systemDirective,
     full_optimized_prompt: fullOptimized,
     cultural_nuances_preserved: nuances,
-    token_stats: tokenStats
+    token_stats: tokenStats,
+    mode: 'mock',
+    cache_hit: false,
   };
 }
 
