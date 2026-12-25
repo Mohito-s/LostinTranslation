@@ -5,7 +5,7 @@
   <img src="https://img.shields.io/badge/Node.js-v20%2B-emerald.svg" alt="Node.js Version" />
   <img src="https://img.shields.io/badge/Framework-React%2019%20%2B%20Vite-blue.svg" alt="React & Vite" />
   <img src="https://img.shields.io/badge/Database-PostgreSQL%20%2F%20Supabase-darkblue.svg" alt="PostgreSQL / Supabase" />
-  <img src="https://img.shields.io/badge/AI_Engine-Gemini%203.5-violet.svg" alt="Gemini Engine" />
+  <img src="https://img.shields.io/badge/AI_Engine-Gemini%202.5%20Flash-violet.svg" alt="Gemini Engine" />
   <a href="https://github.com/Mohito-s/LostinTranslation/actions/workflows/ci.yml"><img src="https://github.com/Mohito-s/LostinTranslation/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
 </p>
 
@@ -39,7 +39,10 @@
 
 - **Двойной режим анализа:** `POST /api/analyze` — находит «потери смысла» в тексте; `POST /api/enhance` — обогащает исходный промт контекстным блоком перед отправкой в целевую LLM.
 - **Cultural QA & Compare:** `POST /api/compare` — оценивает пару «оригинал → перевод», рассчитывает процент сохраненного смысла (Severity Score) и формирует рекомендации.
-- **Token Saver & OpenAI Proxy:** `POST /v1/chat/completions` — drop-in совместимый прокси для экосистемы OpenAI / LangChain / Cursor, сжимающий промты до 65% токенов с сохранением культурной выразительности.
+- **Token Saver & OpenAI Proxy:** `POST /v1/chat/completions` — универсальный OpenAI-совместимый прокси (`UPSTREAM_BASE_URL` для OpenAI, OpenRouter, Ollama, Groq) с пробросом `tools` и SSE-стриминга, честным подсчётом токенов через `gpt-tokenizer` и умным bypass (короткие, англоязычные и кодовые сообщения идут напрямую без лишней задержки).
+- **Прозрачный режим работы (`X-LIT-Mode`):** каждый AI-ответ возвращает поле `mode: "live" | "mock"` и HTTP-заголовок `X-LIT-Mode` — всегда видно, сработал реальный ИИ или детерминированный mock без API-ключа.
+- **CLI для проверки локализаций (`qa:i18n`):** `npm run qa:i18n -- ru.json en.json` проверяет пары i18n JSON-файлов на смысловые и культурные потери (подходит для CI через `--min-score`).
+- **MCP-сервер (`src/mcp.ts`):** подключение инструментов анализа и сравнения переводов к Cursor / Claude Code / Antigravity через `npm run mcp`.
 - **Культурная глубина:** модальные частицы, вежливость, хеджирование, умаление (understatement), суффиксы и видовые формы глаголов (RU, JA, DE, ES, FR и др.).
 - **Многоязычность:** глубокий анализ русского, японского, немецкого, испанского, французского и китайского языков.
 - **Разработческий шлюз:** выдача API-ключей (free / paid), rate-limiting (по IP и токенам), статистика вызовов, PBKDF2/HMAC-аутентификация.
@@ -65,9 +68,9 @@
                             ├────────────────────────────┐
 ┌───────────────────────────▼────────────┐  ┌────────────▼────────────┐
 │             AI ENGINE                  │  │    PERSISTENCE LAYER    │
-│       - Gemini 3.5 SDK Integration     │  │  - Primary: Supabase/PG │
-│       - Semantic Loss Analysis         │  │  - Fallback: Local JSON │
-│       - Token Saver / Prompt Optimizer │  │    (Fully Git-Ignored!) │
+│   - Gemini 2.5 Flash (live / mock)     │  │  - Primary: Supabase/PG │
+│   - Semantic Loss Analysis & QA        │  │  - Fallback: Local JSON │
+│   - Universal Proxy + gpt-tokenizer    │  │    (Fully Git-Ignored!) │
 └────────────────────────────────────────┘  └─────────────────────────┘
 ```
 
@@ -77,7 +80,7 @@
 
 | Метод | URL | Авторизация | Описание |
 |-------|-----|-------------|----------|
-| `GET`  | `/api/health` | — | Системный healthcheck, аптайм сервера |
+| `GET`  | `/api/health` | — | Системный healthcheck, аптайм, `llm_mode` (`live`/`mock`) и активная модель |
 | `POST` | `/api/analyze` | опционально (ключ или JWT) | Анализ текста на культурные потери смысла |
 | `POST` | `/api/compare` | опционально (ключ или JWT) | Cultural QA: сравнение «исходник → перевод», severity + скоринг |
 | `POST` | `/api/enhance` | **обязателен API-ключ** (`x-api-key` / `Bearer`) | Обогащение промта культурным контекстом |
@@ -111,22 +114,26 @@ curl -X POST http://localhost:3000/api/enhance \
 
 | Переменная | Обязательна | Описание |
 |------------|-------------|----------|
-| `GEMINI_API_KEY` | да (для реальных вызовов ИИ) | Ключ Google AI Studio |
+| `GEMINI_API_KEY` | нет (без него работает `mock`-режим) | Ключ Google AI Studio для `live`-режима |
+| `GEMINI_MODEL` | нет | Модель Gemini (по умолчанию `gemini-2.5-flash`) |
 | `SESSION_SECRET` | **да в проде** | Секрет подписи сессионных токенов. Без него прод не запустится |
+| `UPSTREAM_BASE_URL` | нет | Любой OpenAI-совместимый URL для `/v1/chat/completions` (OpenAI, OpenRouter, Ollama `http://localhost:11434/v1`, Groq) |
+| `UPSTREAM_API_KEY` | нет | Ключ для `UPSTREAM_BASE_URL` (также поддерживается `OPENAI_API_KEY`) |
+| `LIT_MIN_OPTIMIZE_CHARS` | нет | Минимальная длина сообщения для компрессии в прокси (по умолчанию `80`; короче → bypass) |
 | `DATABASE_URL` | нет | PostgreSQL/Supabase строка подключения. Пусто → локальный JSON |
-| `OPENAI_API_KEY` | нет | Ключ OpenAI для прокси `/v1/chat/completions` |
-| `APP_URL` | нет | Публичный URL приложения (инжектируется AI Studio) |
-| `SEED_DEMO_KEYS` | нет | `true` = сидировать общеизвестные демо-ключи для локальных тестов |
+| `SEED_DEMO_KEYS` | нет | `true` = сидировать демо-ключи для локальных тестов |
 
 ---
 
 ## 🚀 Быстрый старт / Quick Start
 
-### 1. Подготовка окружения
+### 1. Подготовка окружения (опционально)
+Проект запускается **даже без API-ключей** в детерминированном `mock`-режиме (`X-LIT-Mode: mock`).  
+Для работы с живыми моделями создайте `.env`:
 ```bash
 cp .env.example .env
 ```
-Укажите ваш `GEMINI_API_KEY` в файле `.env`.
+Укажите `GEMINI_API_KEY` (бесплатный тир Google AI Studio) и/или `UPSTREAM_BASE_URL` (например, локальная Ollama или OpenRouter).
 
 ### 2. Установка зависимостей
 ```bash
@@ -182,19 +189,35 @@ http://localhost:3000/docs
 ```
 Для интерактивного тестирования откройте: `http://localhost:3000/widget-demo.html`.
 
+### 10. CLI для Cultural QA локализаций (`qa:i18n`)
+Проверяйте пары файлов локализации (поддерживаются вложенные JSON и UTF-8 BOM):
+```bash
+npm run qa:i18n -- locales/ru.json locales/en.json --lang en --min-score 70
+```
+
+### 11. Подключение как MCP-сервер (Cursor / Claude Code / Antigravity)
+Запуск stdio MCP-сервера с инструментами `lit_analyze_nuances`, `lit_compare_translation`, `lit_enhance_prompt`:
+```bash
+npm run mcp
+```
+
 ---
 
 ## 📁 Структура проекта / Project Structure
 
 ```text
 server.ts                  — Express-гейтвей (auth, keys, rate limit, статика, swagger)
+scripts/
+└── qa-i18n.ts             — CLI-аудит пар JSON-локализаций (npm run qa:i18n)
 src/
+├── mcp.ts                 — stdio MCP-сервер (npm run mcp)
 ├── lib/
+│   ├── geminiClient.ts    — единая конфигурация Gemini (gemini-2.5-flash, live/mock)
 │   ├── auth.ts            — PBKDF2-хэширование, HMAC-токены (timingSafeEqual)
 │   ├── db.ts              — хранилище: локальный JSON или PostgreSQL/Supabase
 │   ├── analyze.ts         — /api/analyze, /api/compare: поиск культурных потерь
-│   ├── enhance.ts         — /api/enhance, /api/optimize-prompt: обогащение промтов
-│   ├── chatProxy.ts       — /v1/chat/completions: OpenAI drop-in Token Saver
+│   ├── enhance.ts         — /api/enhance, /api/optimize-prompt: обогащение + gpt-tokenizer
+│   ├── chatProxy.ts       — /v1/chat/completions: универсальный OpenAI-прокси + bypass
 │   ├── growth.ts          — бенчмарки, автогенерация постов и бейджей
 │   └── rateLimit.ts       — лимиты по IP и API-ключам
 ├── components/            — React-компоненты (DemoWidget, ApiDocs, Integrations и др.)
@@ -213,7 +236,6 @@ Dockerfile                 — мультистейдж сборка
 
 - **Локальный режим (по умолчанию):** при отсутствии `DATABASE_URL` сервер создаёт `local_db.json` (`.gitignore`). При первом запуске сидируются демо-ключи, **только если** `SEED_DEMO_KEYS=true`.
 - **PostgreSQL / Supabase:** укажите `DATABASE_URL` — сервер сам создаст таблицы `users`, `api_keys`, `usage_logs` при первом запуске.
-- **Firebase Firestore:** правила в `firestore.rules`.
 
 ---
 
