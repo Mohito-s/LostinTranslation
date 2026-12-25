@@ -1,31 +1,6 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { Type } from '@google/genai';
 import logger from './logger';
-
-// Model can be overridden via GEMINI_MODEL (defaults to gemini-3.5-flash).
-function getModel(): string {
-  return process.env.GEMINI_MODEL || 'gemini-3.5-flash';
-}
-
-// Initialize the Gemini client lazily
-let aiClient: GoogleGenAI | null = null;
-
-function getAiClient(): GoogleGenAI {
-  if (!aiClient) {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      logger.warn('GEMINI_API_KEY is not defined. Using mock fallback mode.');
-    }
-    aiClient = new GoogleGenAI({
-      apiKey: apiKey || 'MOCK_KEY_FALLBACK',
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-  }
-  return aiClient;
-}
+import { ExecutionMode, getGeminiClient, getGeminiModel } from './geminiClient';
 
 function safeJsonParse(raw: string | undefined | null, fallback: any = {}): any {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -49,6 +24,8 @@ export interface AnalyzeResponse {
   literal_translation: string;
   found: boolean;
   items: LossItem[];
+  mode: ExecutionMode;
+  fallback_reason?: string;
 }
 
 export type Severity = 'low' | 'medium' | 'high';
@@ -67,6 +44,8 @@ export interface CompareResponse {
   score: number | null;
   verdict: string;
   issues: CompareIssue[];
+  mode: ExecutionMode;
+  fallback_reason?: string;
 }
 
 const SEVERITY_WEIGHT: Record<Severity, number> = {
@@ -83,14 +62,13 @@ function getVerdict(score: number): string {
 }
 
 export async function analyzeText(text: string, targetLanguage: string = 'en'): Promise<AnalyzeResponse> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const ai = getGeminiClient();
+  if (!ai) {
     // Return high-quality pre-baked mock responses for key demo examples if API key is missing
-    return getMockAnalysis(text, targetLanguage);
+    return { ...getMockAnalysis(text, targetLanguage), mode: 'mock' };
   }
 
   try {
-    const ai = getAiClient();
     
     const systemInstruction = `
 You are a brilliant multi-lingual cultural and linguistic expert. Your job is to analyze any input text (such as Russian, Japanese, German, Spanish, French, Arabic, etc.) and identify "losses of meaning" that occur when translating literally to the target language (${targetLanguage}).
@@ -112,7 +90,7 @@ If the text is simple, plain, and carries absolutely no hidden cultural context 
 `;
 
     const response = await ai.models.generateContent({
-      model: getModel(),
+      model: getGeminiModel(),
       contents: `Analyze the following text: "${text}"`,
       config: {
         systemInstruction,
@@ -165,11 +143,16 @@ If the text is simple, plain, and carries absolutely no hidden cultural context 
       original: text,
       literal_translation: parsed.literal_translation || 'Translation unavailable',
       found: parsed.found ?? false,
-      items: parsed.items || []
+      items: parsed.items || [],
+      mode: 'live',
     };
   } catch (error) {
     logger.error({ err: error }, 'Error calling Gemini API in analyzeText:');
-    return getMockAnalysis(text, targetLanguage);
+    return {
+      ...getMockAnalysis(text, targetLanguage),
+      mode: 'mock',
+      fallback_reason: error instanceof Error ? error.message : 'Gemini API call failed',
+    };
   }
 }
 
@@ -178,13 +161,12 @@ export async function compareTranslation(
   target: string,
   targetLanguage: string = 'en'
 ): Promise<CompareResponse> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return getMockComparison(source, target);
+  const ai = getGeminiClient();
+  if (!ai) {
+    return { ...getMockComparison(source, target), mode: 'mock' };
   }
 
   try {
-    const ai = getAiClient();
 
     const systemInstruction = `
 You are a localization QA expert. Your job is to compare a source-language text with a human or machine translation into ${targetLanguage} and detect "losses of meaning": places where the translation flattens cultural, emotional, modal, or politeness nuance that a native speaker of the source language would understand.
@@ -216,7 +198,7 @@ TRANSLATION INTO ${targetLanguage}: "${target}"
 `;
 
     const response = await ai.models.generateContent({
-      model: getModel(),
+      model: getGeminiModel(),
       contents: userContent,
       config: {
         systemInstruction,
@@ -288,10 +270,15 @@ TRANSLATION INTO ${targetLanguage}: "${target}"
       score,
       verdict: parsed.verdict || (issues.length === 0 ? 'Meaning preserved' : getVerdict(score)),
       issues,
+      mode: 'live',
     };
   } catch (error) {
     logger.error({ err: error }, 'Error calling Gemini API in compareTranslation:');
-    return getMockComparison(source, target);
+    return {
+      ...getMockComparison(source, target),
+      mode: 'mock',
+      fallback_reason: error instanceof Error ? error.message : 'Gemini API call failed',
+    };
   }
 }
 
@@ -301,7 +288,7 @@ function computeScore(issues: CompareIssue[]): number {
 }
 
 // Pre-baked beautiful high-fidelity responses to ensure demo site looks and behaves amazingly even if API key has issues
-function getMockAnalysis(text: string, targetLanguage: string): AnalyzeResponse {
+function getMockAnalysis(text: string, targetLanguage: string): Omit<AnalyzeResponse, 'mode' | 'fallback_reason'> {
   const normalized = text.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "");
 
   if (normalized.includes("iketara iku") || normalized.includes("行けたら行く")) {
@@ -600,7 +587,7 @@ const COMPARE_RULES: CompareRule[] = [
   }
 ];
 
-function getMockComparison(source: string, target: string): CompareResponse {
+function getMockComparison(source: string, target: string): Omit<CompareResponse, 'mode' | 'fallback_reason'> {
   const normSource = normalizeForCompare(source);
   const normTarget = normalizeForCompare(target);
 
