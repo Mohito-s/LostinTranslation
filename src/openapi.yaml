@@ -2,10 +2,16 @@ openapi: 3.0.0
 info:
   title: LostInTranslation API
   version: 1.0.0
-  description: API for LostInTranslation service
+  description: Cultural QA and linguistic middleware API (live Gemini 2.5 Flash or deterministic mock mode; every AI response includes X-LIT-Mode header and mode field).
 servers:
   - url: /api
 paths:
+  /health:
+    get:
+      summary: Service health, active LLM mode (live/mock), Gemini model, and upstream status
+      responses:
+        '200':
+          description: Health status
   /analyze:
     post:
       summary: Analyze text for cultural meaning loss
@@ -24,7 +30,7 @@ paths:
                 - text
       responses:
         '200':
-          description: Analysis result
+          description: Analysis result (includes mode live|mock and X-LIT-Mode response header)
           content:
             application/json:
               schema:

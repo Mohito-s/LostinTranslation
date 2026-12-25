@@ -1,36 +1,28 @@
 # ROADMAP
 
-Публичный план развития LostInTranslation API. Порядок приоритетов, а не жёсткие сроки. Помечайте выполненные пункты в PR.
+Публичный план развития **LostInTranslation API**. Порядок приоритетов отражает реальное состояние проекта.
 
-## Фаза 1: Стабилизация ядра (текущая)
+## Фаза 1: Рабочее ядро и честные метрики (завершено)
 
 - [x] AGPL-3.0 лицензия и чистка секретов
-- [x] Модель `gitignore` для `.env` и `local_db.json`
-- [x] Витрина-демо (анализ и обогащение) с mock-фолбэком без API-ключа
+- [x] `.gitignore` для `.env` и `local_db.json`
+- [x] Витрина-демо (анализ, сравнение и обогащение) с mock-фолбэком без API-ключа
 - [x] CI (lint + tests + build) через GitHub Actions
-- [x] Vitest покрытие: `auth`, `db`, `rateLimit`, mock `analyze`
-- [ ] Покрыть тестами `enhance` и HTTP-эндпоинты (superagent/supertest)
-- [ ] Real-интеграция: проверка актуальной рабочей модели Gemini и ответов схемы
-- [ ] Структурированный логгер (pino/bunyan) вместо `console.log`
+- [x] Vitest-покрытие: `auth`, `db`, `rateLimit`, `analyze`, `enhance`, `chatProxy`, `server`, `tooling`
+- [x] Структурированный логгер (`pino`) вместо `console.log`
+- [x] OpenAPI 3.0 / Swagger UI (`/docs`)
+- [x] Единый Gemini-клиент (`src/lib/geminiClient.ts`, дефолт `gemini-2.5-flash`) и прозрачный статус `X-LIT-Mode: live | mock`
+- [x] Реальный токенайзер (`gpt-tokenizer`) с учётом `cache_hit` и `middleware_tokens_used`
+- [x] Универсальный OpenAI-совместимый прокси (`UPSTREAM_BASE_URL` для OpenAI / OpenRouter / Ollama / Groq, проброс `tools` и SSE-стриминга, умный bypass коротких/кодовых/EN-сообщений)
 
-## Фаза 2: Продукт
+## Фаза 2: Инструменты для разработчиков (завершено)
 
-- [ ] Серверный SDK для Node (npm-пакет `lost-in-translation`), клиенты для Python/curl
-- [ ] OpenAPI/Swagger-спецификация эндпоинтов
-- [ ] Экспорт `local_db.json` → PostgreSQL (миграция `pg:migrate`)
-- [ ] Пагинация и фильтры в `/api/dashboard/stats`
-- [ ] Тарифы и лимиты из БД, а не из констант (`rateLimit.ts`)
+- [x] CLI для Cultural QA файлов локализации (`npm run qa:i18n -- ru.json en.json`) с поддержкой вложенных JSON, UTF-8 BOM и `--min-score` для CI
+- [x] Stdio MCP-сервер (`npm run mcp`, `src/mcp.ts`) для подключения к Cursor, Claude Code и Antigravity (`lit_analyze_nuances`, `lit_compare_translation`, `lit_enhance_prompt`)
 
-## Фаза 3: Открытый экосистемный проект
+## Фаза 3: Дальнейшие идеи
 
-- [ ] «Культурные потери» как открытая база примеров (RU/JA/DE/ES/FR и др.)
-- [ ] Плагин/интеграция для крупных LLM-фреймворков (LangChain и др.)
-- [ ] Публичный playground с деплоем (Vercel/Render/Fly)
-- [ ] Аналитика потерь по языкам и отраслям
-- [ ] Локализация: полный двуязычный README (RU/EN)
-
-## Идеи, которые обсуждаем
-
-- Культура-осознанный **QA для локализации** (оценка переводов на потери смысла) — репозиционирование «промт-обогащения» в тестирование
-- Оценка тона/вежливости в корпоративных чатах
-- Расширение экспертной базы за счёт сообщества (crowd-sourcing примеров)
+- [ ] Публичный npm-пакет / клиентский SDK для Node и Python
+- [ ] Миграция `local_db.json` → PostgreSQL (`pg:migrate`)
+- [ ] Расширяемая открытая база культурных кейсов (RU / JA / DE / ES / FR / ZH)
+- [ ] GitHub Action на базе `npm run qa:i18n` для автоматического ревью локализаций в PR
