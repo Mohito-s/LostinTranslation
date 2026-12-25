@@ -94,12 +94,37 @@ export async function runI18nQa(options: {
   };
 }
 
+export function formatMarkdownSummary(report: I18nQaReport): string {
+  const lines: string[] = [
+    '## 🌐 LostInTranslation i18n Cultural QA',
+    '',
+    `- **Source:** \`${path.basename(report.sourceFile)}\``,
+    `- **Target:** \`${path.basename(report.targetFile)}\` (\`${report.targetLanguage}\`)`,
+    `- **Checked:** ${report.checkedKeys}/${report.totalMatchedKeys} keys | **Flagged:** ${report.flaggedCount} | **Average Score:** ${report.averageScore ?? 'N/A'}/100`,
+    '',
+    '| Key | Score | Mode | Verdict | Suggested Alternative |',
+    '| :--- | :---: | :---: | :--- | :--- |',
+  ];
+
+  for (const entry of report.entries) {
+    const score = entry.result.score === null ? 'N/A' : `${entry.result.score}/100`;
+    const icon = entry.result.issues.length > 0 ? '⚠️' : '✅';
+    const alt = entry.result.issues.length > 0
+      ? entry.result.issues.map(i => `\`${i.fragment}\` → ${i.alternative}`).join('<br>')
+      : '—';
+    lines.push(`| ${icon} \`${entry.key}\` | ${score} | \`${entry.result.mode}\` | ${entry.result.verdict} | ${alt} |`);
+  }
+
+  return lines.join('\n') + '\n';
+}
+
 function parseCliArgs(argv: string[]) {
   const positional: string[] = [];
   let targetLanguage = 'en';
   let limit = 50;
   let minScore: number | null = null;
   let jsonOutput = false;
+  let markdownPath: string | null = null;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -109,6 +134,8 @@ function parseCliArgs(argv: string[]) {
       limit = Number(argv[++i]) || 50;
     } else if (arg === '--min-score' && argv[i + 1]) {
       minScore = Number(argv[++i]);
+    } else if (arg === '--markdown' && argv[i + 1]) {
+      markdownPath = argv[++i];
     } else if (arg === '--json') {
       jsonOutput = true;
     } else if (!arg.startsWith('--')) {
@@ -116,7 +143,7 @@ function parseCliArgs(argv: string[]) {
     }
   }
 
-  return { sourceFile: positional[0], targetFile: positional[1], targetLanguage, limit, minScore, jsonOutput };
+  return { sourceFile: positional[0], targetFile: positional[1], targetLanguage, limit, minScore, jsonOutput, markdownPath };
 }
 
 async function main() {
@@ -151,6 +178,10 @@ async function main() {
       }
     }
     console.log('');
+  }
+
+  if (args.markdownPath) {
+    fs.appendFileSync(args.markdownPath, formatMarkdownSummary(report), 'utf8');
   }
 
   if (args.minScore !== null && report.averageScore !== null && report.averageScore < args.minScore) {

@@ -12,6 +12,21 @@ paths:
       responses:
         '200':
           description: Health status
+  /patterns:
+    get:
+      summary: Open cultural patterns catalog (filterable by ?lang and ?category)
+      parameters:
+        - name: lang
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of cultural patterns and supported languages
   /analyze:
     post:
       summary: Analyze text for cultural meaning loss

@@ -22,7 +22,7 @@
 
 - Фиксы багов и опечаток
 - Тесты (Vitest) для `src/lib/*`
-- Новые mock-примеры «культурных потерь» в `src/lib/analyze.ts` и `src/lib/enhance.ts`
+- Новые кейсы «культурных потерь» прямо в открытом датасете `data/cultural-patterns.json` (без правки TypeScript-кода!)
 - Доступность и полировка UI (`src/App.tsx`, `src/components/*`)
 - Документация (README, ROADMAP, гайды)
 - Доп-кейсы: новый язык, региональный вариант, диалект
@@ -38,6 +38,12 @@
 
 - Без `GEMINI_API_KEY` сервер работает на mock-ответах — это удобно для локальной разработки и тестов.
 - Демо-ключи сидируются только при `SEED_DEMO_KEYS=true`. В проде держите `false` (по умолчанию).
+
+## Как добавить свой культурный кейс за 2 минуты
+
+1. Откройте `data/cultural-patterns.json` (схема валидации — в `data/cultural-patterns.schema.json`).
+2. Добавьте новый объект с уникальным `id` (`<lang>-<slug>`), массивом триггеров `keys`, дословным переводом, объяснением, `alternative`, `severity` и примерами `lossy_targets` / `preserved_targets`.
+3. Прогоните `npm run check` — тесты автоматически проверят схему и работу кейса в `analyzeText` / `compareTranslation` / `GET /api/patterns`.
 
 ## Стиль
 

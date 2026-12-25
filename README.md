@@ -41,7 +41,9 @@
 - **Cultural QA & Compare:** `POST /api/compare` — оценивает пару «оригинал → перевод», рассчитывает процент сохраненного смысла (Severity Score) и формирует рекомендации.
 - **Token Saver & OpenAI Proxy:** `POST /v1/chat/completions` — универсальный OpenAI-совместимый прокси (`UPSTREAM_BASE_URL` для OpenAI, OpenRouter, Ollama, Groq) с пробросом `tools` и SSE-стриминга, честным подсчётом токенов через `gpt-tokenizer` и умным bypass (короткие, англоязычные и кодовые сообщения идут напрямую без лишней задержки).
 - **Прозрачный режим работы (`X-LIT-Mode`):** каждый AI-ответ возвращает поле `mode: "live" | "mock"` и HTTP-заголовок `X-LIT-Mode` — всегда видно, сработал реальный ИИ или детерминированный mock без API-ключа.
-- **CLI для проверки локализаций (`qa:i18n`):** `npm run qa:i18n -- ru.json en.json` проверяет пары i18n JSON-файлов на смысловые и культурные потери (подходит для CI через `--min-score`).
+- **Открытый датасет (`data/cultural-patterns.json`):** 23 кросс-культурных кейса по 8 языкам (RU, JA, DE, ES, FR, EN, ZH, KO) с JSON Schema и публичным API `GET /api/patterns?lang=ja` — легко дополнять через PR без правки кода.
+- **GitHub Action для PR:** готовый Composite Action `.github/actions/i18n-qa` автоматически проверяет файлы локализаций в Pull Request и публикует таблицу потерь смысла в GitHub Job Summary.
+- **CLI для проверки локализаций (`qa:i18n`):** `npm run qa:i18n -- examples/locales/ru.json examples/locales/en.json` проверяет пары i18n JSON-файлов на смысловые и культурные потери (подходит для CI через `--min-score` и `--markdown`).
 - **MCP-сервер (`src/mcp.ts`):** подключение инструментов анализа и сравнения переводов к Cursor / Claude Code / Antigravity через `npm run mcp`.
 - **Культурная глубина:** модальные частицы, вежливость, хеджирование, умаление (understatement), суффиксы и видовые формы глаголов (RU, JA, DE, ES, FR и др.).
 - **Многоязычность:** глубокий анализ русского, японского, немецкого, испанского, французского и китайского языков.
@@ -81,6 +83,7 @@
 | Метод | URL | Авторизация | Описание |
 |-------|-----|-------------|----------|
 | `GET`  | `/api/health` | — | Системный healthcheck, аптайм, `llm_mode` (`live`/`mock`) и активная модель |
+| `GET`  | `/api/patterns` | — | Открытый каталог культурных кейсов (`?lang=ru`, `?category=polite-refusal`) |
 | `POST` | `/api/analyze` | опционально (ключ или JWT) | Анализ текста на культурные потери смысла |
 | `POST` | `/api/compare` | опционально (ключ или JWT) | Cultural QA: сравнение «исходник → перевод», severity + скоринг |
 | `POST` | `/api/enhance` | **обязателен API-ключ** (`x-api-key` / `Bearer`) | Обогащение промта культурным контекстом |
@@ -189,10 +192,19 @@ http://localhost:3000/docs
 ```
 Для интерактивного тестирования откройте: `http://localhost:3000/widget-demo.html`.
 
-### 10. CLI для Cultural QA локализаций (`qa:i18n`)
-Проверяйте пары файлов локализации (поддерживаются вложенные JSON и UTF-8 BOM):
+### 10. CLI для Cultural QA локализаций (`qa:i18n`) и GitHub Action
+Попробуйте сразу на встроенных примерах (работает даже без API-ключей):
 ```bash
-npm run qa:i18n -- locales/ru.json locales/en.json --lang en --min-score 70
+npm run qa:i18n -- examples/locales/ru.json examples/locales/en.json --lang en --min-score 70
+```
+Или подключите готовый GitHub Action в свой репозиторий (см. [examples/workflows/i18n-qa.yml](examples/workflows/i18n-qa.yml)):
+```yaml
+- uses: Mohito-s/LostinTranslation/.github/actions/i18n-qa@main
+  with:
+    source-file: locales/ru.json
+    target-file: locales/en.json
+    min-score: '70'
+    gemini-api-key: ${{ secrets.GEMINI_API_KEY }} # опционально
 ```
 
 ### 11. Подключение как MCP-сервер (Cursor / Claude Code / Antigravity)

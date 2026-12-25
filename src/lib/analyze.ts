@@ -1,6 +1,7 @@
 import { Type } from '@google/genai';
 import logger from './logger';
 import { ExecutionMode, getGeminiClient, getGeminiModel } from './geminiClient';
+import { CULTURAL_PATTERNS } from './patterns';
 
 function safeJsonParse(raw: string | undefined | null, fallback: any = {}): any {
   if (!raw || typeof raw !== 'string') return fallback;
@@ -64,12 +65,10 @@ function getVerdict(score: number): string {
 export async function analyzeText(text: string, targetLanguage: string = 'en'): Promise<AnalyzeResponse> {
   const ai = getGeminiClient();
   if (!ai) {
-    // Return high-quality pre-baked mock responses for key demo examples if API key is missing
     return { ...getMockAnalysis(text, targetLanguage), mode: 'mock' };
   }
 
   try {
-    
     const systemInstruction = `
 You are a brilliant multi-lingual cultural and linguistic expert. Your job is to analyze any input text (such as Russian, Japanese, German, Spanish, French, Arabic, etc.) and identify "losses of meaning" that occur when translating literally to the target language (${targetLanguage}).
 
@@ -167,7 +166,6 @@ export async function compareTranslation(
   }
 
   try {
-
     const systemInstruction = `
 You are a localization QA expert. Your job is to compare a source-language text with a human or machine translation into ${targetLanguage} and detect "losses of meaning": places where the translation flattens cultural, emotional, modal, or politeness nuance that a native speaker of the source language would understand.
 
@@ -287,324 +285,85 @@ function computeScore(issues: CompareIssue[]): number {
   return Math.max(0, score);
 }
 
-// Pre-baked beautiful high-fidelity responses to ensure demo site looks and behaves amazingly even if API key has issues
-function getMockAnalysis(text: string, targetLanguage: string): Omit<AnalyzeResponse, 'mode' | 'fallback_reason'> {
-  const normalized = text.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "");
+function normalizeForMatch(s: string): string {
+  return s
+    .trim()
+    .toLowerCase()
+    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, ' ')
+    .replace(/\s+/g, ' ');
+}
 
-  if (normalized.includes("iketara iku") || normalized.includes("行けたら行く")) {
+// Data-driven fallback powered by data/cultural-patterns.json so demo mode and offline i18n QA work out of the box
+function getMockAnalysis(text: string, _targetLanguage: string): Omit<AnalyzeResponse, 'mode' | 'fallback_reason'> {
+  const normalized = normalizeForMatch(text);
+
+  let bestPattern = null as (typeof CULTURAL_PATTERNS)[number] | null;
+  let bestKeyLen = 0;
+
+  for (const pattern of CULTURAL_PATTERNS) {
+    for (const key of pattern.keys) {
+      const normKey = normalizeForMatch(key);
+      if (normKey.length > bestKeyLen && normalized.includes(normKey)) {
+        bestPattern = pattern;
+        bestKeyLen = normKey.length;
+      }
+    }
+  }
+
+  if (bestPattern) {
+    const items: LossItem[] = [
+      ...(bestPattern.extra_items || []),
+      {
+        fragment: bestPattern.phrase,
+        short: bestPattern.short,
+        explanation: bestPattern.explanation,
+        alternative: bestPattern.alternative,
+      },
+    ];
+
     return {
-      original: "行けたら行く",
-      literal_translation: "I will go if I can",
+      original: text.trim().length > bestPattern.phrase.length ? text : bestPattern.phrase,
+      literal_translation: bestPattern.literal_translation,
       found: true,
-      items: [
-        {
-          fragment: "行けたら行く",
-          short: "Вежливый способ сказать «Я не приду» в японском обществе",
-          explanation: "В японской культуре прямое отрицание («нет» или «я не приду») считается грубым и избегается для сохранения гармонии (Ва). Фраза буквально означает «я пойду, если смогу», но социальный контекст однозначно считывается носителями как мягкий, но окончательный отказ.",
-          alternative: "I probably won't be able to make it / Count me out (polite)"
-        }
-      ]
+      items,
     };
   }
 
-  if (normalized.includes("jein")) {
-    return {
-      original: "Jein",
-      literal_translation: "Yes-no",
-      found: true,
-      items: [
-        {
-          fragment: "Jein",
-          short: "Глубокое сомнение или внутреннее противоречие в одном слове",
-          explanation: "Немецкий портманто (Ja + Nein). Он выражает ситуацию, когда ответ одновременно и «да», и «нет», указывая на сложные нюансы, которые невозможно упростить до бинарного выбора без потери важных условий.",
-          alternative: "Yes, but with major reservations / It is complicated"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("manana") || normalized.includes("mañana")) {
-    return {
-      original: "Mañana",
-      literal_translation: "Tomorrow",
-      found: true,
-      items: [
-        {
-          fragment: "Mañana",
-          short: "Неопределенный момент в будущем (не обязательно завтра)",
-          explanation: "В испаноязычных культурах «mañana» буквально означает «завтра», но культурно транслирует расслабленное отношение ко времени. Чаще всего это означает «когда-нибудь потом, но точно не сегодня», без каких-либо твердых обязательств по срокам.",
-          alternative: "Sometime in the future / Later on (indefinitely)"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("ah bon")) {
-    return {
-      original: "Ah, bon?",
-      literal_translation: "Oh, good?",
-      found: true,
-      items: [
-        {
-          fragment: "Ah, bon?",
-          short: "Скептицизм, недоверие или вежливое удивление в зависимости от интонации",
-          explanation: "Буквальный перевод звучит позитивно («О, хорошо?»), однако во французском языке эта фраза используется как маркер удивления, сомнения или даже холодного скептицизма по отношению к услышанному.",
-          alternative: "Oh, really? / Is that so? / You don't say!"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("im fine") || normalized.includes("i'm fine")) {
-    return {
-      original: "I'm fine",
-      literal_translation: "Я в порядке",
-      found: true,
-      items: [
-        {
-          fragment: "I'm fine",
-          short: "Попытка вежливо скрыть раздражение или обиду",
-          explanation: "В англоязычной культуре (особенно британской и американской) ответ 'I'm fine' на вопрос о самочувствии во время конфликта часто является защитной реакцией, сигнализирующей: 'Я глубоко расстроен, но не намерен обсуждать это сейчас'.",
-          alternative: "Я расстроен, но не хочу говорить об этом / Всё плохо, но проехали"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("да но нет")) {
-    return {
-      original: "Да, но нет",
-      literal_translation: "Yes, but no",
-      found: true,
-      items: [
-        {
-          fragment: "Да, но нет",
-          short: "Вежливое и деликатное, но категорическое несогласие",
-          explanation: "В русском языке частица 'да' здесь выступает не как утверждение, а как маркер понимания или активного слушания. Последующее 'но нет' выражает окончательный отказ. Дословный перевод сбивает с толку иностранцев, думающих, что собеседник колеблется.",
-          alternative: "I hear you, but absolutely not / Thanks, but no thanks"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("лиха беда начало")) {
-    return {
-      original: "Лиха беда начало",
-      literal_translation: "Trouble is bad to start",
-      found: true,
-      items: [
-        {
-          fragment: "Лиха беда начало",
-          short: "Самое сложное — сделать первый шаг, дальше пойдёт легче",
-          explanation: "Историческая идиома. Слово 'лихой' здесь означает 'тяжёлый' или 'требующий усилий'. Буквальный перевод звучит зловеще и негативно, в то время как поговорка имеет выраженный ободряющий и поддерживающий смысл.",
-          alternative: "The first step is always the hardest / Well begun is half done"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("ну и ладно") || normalized.includes("да ну и ладно")) {
-    return {
-      original: text,
-      literal_translation: "Well okay then, I'll go home",
-      found: true,
-      items: [
-        {
-          fragment: "Ну и ладно",
-          short: "Горькое смирение, замаскированное под безразличие",
-          explanation: "В русском языке 'ладно' часто переводится как 'okay'. Однако комбинация частиц 'ну и' сдвигает фокус в сторону вынужденного компромисса, скрытой обиды или разочарования, когда говорящий делает вид, что ему всё равно, хотя это не так.",
-          alternative: "Fine, whatever / I guess I have no choice anyway"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("неплохо") || normalized.includes("ну в принципе неплохо")) {
-    return {
-      original: text,
-      literal_translation: "Well in principle not bad, but it could be better",
-      found: true,
-      items: [
-        {
-          fragment: "Ну в принципе",
-          short: "Выражение нерешительности и частичного, неохотного одобрения",
-          explanation: "Комбинация частиц 'ну' и 'в принципе' используется как защитный речевой механизм. Она означает, что говорящий находит результат приемлемым, но имеет множество скрытых оговорок или недоволен качеством.",
-          alternative: "I suppose it's alright on the surface"
-        },
-        {
-          fragment: "Неплохо",
-          short: "Мягкое завуалированное разочарование вместо похвалы",
-          explanation: "В отличие от английского 'not bad' (которое часто является комплиментом), русское 'неплохо' в деловом или творческом контексте часто выступает как мягкая критика или вежливое выражение неудовлетворенности.",
-          alternative: "Unimpressive / Quite mediocre"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("ничего")) {
-    return {
-      original: "Ничего",
-      literal_translation: "Nothing / It's fine",
-      found: true,
-      items: [
-        {
-          fragment: "Ничего",
-          short: "Адаптивное состояние от 'сойдёт' до 'я держусь из последних сил'",
-          explanation: "Это слово-хамелеон. В зависимости от интонации оно может означать 'всё нормально', 'прощаю тебя', 'не стоит беспокоиться' или трагическое 'я терплю страдание, но не буду жаловаться'. Буквальное 'nothing' полностью стирает этот эмоциональный пласт.",
-          alternative: "Don't worry about it / I'll manage / I'm holding up"
-        }
-      ]
-    };
-  }
-
-  if (normalized.includes("давай") || normalized.includes("ну давай")) {
-    return {
-      original: "Давай",
-      literal_translation: "Give / Let's go",
-      found: true,
-      items: [
-        {
-          fragment: "Давай",
-          short: "Многофункциональное прощание, подбадривание или согласие",
-          explanation: "Используется при завершении телефонных звонков или встреч как аналог 'bye-bye' или 'keep in touch'. Буквальный перевод 'give' звучит требовательно или агрессивно для иностранцев, в то время как это знак теплоты и дружеского согласия.",
-          alternative: "Talk soon! / Take care! / Catch you later!"
-        }
-      ]
-    };
-  }
-
-  // Generic fallback if user typed something else
   return {
     original: text,
-    literal_translation: text.length > 5 ? text + " (Literal English translation)" : text,
+    literal_translation: text.length > 5 ? text + ' (Literal English translation)' : text,
     found: true,
     items: [
       {
-        fragment: text.split(" ")[0] || text,
-        short: "Скрытый эмоциональный подтекст",
-        explanation: "В этом фрагменте используется типичная для русской речи эмоциональная окраска. Буквальный перевод упускает тонкий баланс между вежливостью и дистанцией.",
-        alternative: "Appropriate contextual translation"
-      }
-    ]
+        fragment: text.split(' ')[0] || text,
+        short: 'Скрытый эмоциональный подтекст',
+        explanation: 'В этом фрагменте используется типичная для живой речи эмоциональная окраска. Буквальный перевод упускает тонкий баланс между вежливостью и дистанцией.',
+        alternative: 'Appropriate contextual translation',
+      },
+    ],
   };
 }
 
-function normalizeForCompare(s: string): string {
-  return s.trim().toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"']/g, " ").replace(/\s+/g, " ");
-}
-
-interface CompareRule {
-  keys: string[];
-  fragment: string;
-  short: string;
-  explanation: string;
-  alternative: string;
-  severity: Severity;
-  lossyTargets: string[];
-  preservedTargets: string[];
-}
-
-const COMPARE_RULES: CompareRule[] = [
-  {
-    keys: ["iketara iku", "行けたら行く"],
-    fragment: "行けたら行く",
-    short: "Вежливый отказ, принятый в японской культуре",
-    explanation: "В японской культуре прямое «нет» разрушает гармонию (Ва). Фраза буквально значит «пойду, если смогу», но носители читают её как мягкий, но окончательный отказ. Перевод, сохраняющий прямое обязательство, теряет истинное намерение.",
-    alternative: "I probably won't be able to make it / Count me out (polite)",
-    severity: "high",
-    lossyTargets: ["i will go if i can", "i ll go if i can", "if i can", "я пойду если смогу"],
-    preservedTargets: ["won t be able", "can t make", "cant make", "count me out", "probably not", "не смогу", "вряд ли", "не приду"]
-  },
-  {
-    keys: ["jein"],
-    fragment: "Jein",
-    short: "Глубокое сомнение или внутреннее противоречие в одном слове",
-    explanation: "Немецкий портманто (Ja + Nein) выражает ответ, который одновременно «да» и «нет», — не путаницу, а структурированный скепсис с оговорками. Передача как «yes-no» стирает условие «да, но только при…».",
-    alternative: "Yes, but with major reservations / It is complicated",
-    severity: "medium",
-    lossyTargets: ["yes no", "yeano", "да нет", "да-нет"],
-    preservedTargets: ["reservation", "complicate", "condition", "it depends", "нуанс", "нюанс"]
-  },
-  {
-    keys: ["manana", "mañana"],
-    fragment: "Mañana",
-    short: "Размытое «когда-нибудь потом», а не завтра",
-    explanation: "В испаноязычных культурах «mañana» культурно означает расслабленное отношение к срокам: «не сегодня, в неопределённом будущем». Дословное «завтра» создаёт ложное ожидание конкретной даты.",
-    alternative: "Sometime in the future / Later on (indefinitely)",
-    severity: "high",
-    lossyTargets: ["tomorrow", "завтра"],
-    preservedTargets: ["not today", "indefinit", "whenever", "later on", "не сегодня", "потом"]
-  },
-  {
-    keys: ["ah bon"],
-    fragment: "Ah, bon?",
-    short: "Скептицизм или вежливое удивление вместо одобрения",
-    explanation: "Во французском «Ah, bon?» — маркер удивления, сомнения или холодного скепсиса, а не «О, хорошо?». Позитивный дословный перевод полностью меняет отношение говорящего.",
-    alternative: "Oh, really? / Is that so? / You don't say!",
-    severity: "medium",
-    lossyTargets: ["oh good", "o good", "о хорошо"],
-    preservedTargets: ["really", "is that so", "you don t say", "неужели", "серьезно", "серьёзно"]
-  },
-  {
-    keys: ["i m fine", "im fine"],
-    fragment: "I'm fine",
-    short: "Вежливое сокрытие обиды или раздражения",
-    explanation: "В англоязычной культуре «I'm fine» в напряжённой ситуации часто означает «я глубоко расстроен, но не хочу обсуждать это сейчас». Дословный перевод «я в порядке» теряет защитный подтекст.",
-    alternative: "Я расстроен, но не хочу говорить об этом",
-    severity: "medium",
-    lossyTargets: ["i am fine", "i m well", "i am well", "я в порядке", "всё хорошо", "все хорошо", "it s fine", "its fine"],
-    preservedTargets: ["upset", "don t want to talk", "not talk about", "не хочу говорить", "обсудить"]
-  },
-  {
-    keys: ["да но нет", "да, но нет"],
-    fragment: "Да, но нет",
-    short: "Вежливое, но категорическое несогласие",
-    explanation: "«Да» здесь — маркер активного слушания, а решает «но нет». Дословный «yes, but no» выглядит как неуверенность, тогда как на самом деле это окончательный отказ.",
-    alternative: "I hear you, but absolutely not / Thanks, but no thanks",
-    severity: "high",
-    lossyTargets: ["yes but no"],
-    preservedTargets: ["absolutely not", "no thanks", "thanks but", "hear you", "не соглас", "нет спасибо", "слыш"]
-  },
-  {
-    keys: ["ну и ладно", "да ну и ладно"],
-    fragment: "Ну и ладно",
-    short: "Горькое смирение, замаскированное под безразличие",
-    explanation: "Комбинация частиц «ну и» сдвигает «ладно» в сторону вынужденного компромисса и скрытой обиды. Перевод «okay then» превращает обиду в нейтральное согласие.",
-    alternative: "Fine, whatever / I guess I have no choice anyway",
-    severity: "medium",
-    lossyTargets: ["okay then", "ok then", "well okay", "well ok", "ладно"],
-    preservedTargets: ["whatever", "no choice", "всё равно", "выбора нет", "смирил"]
-  },
-  {
-    keys: ["неплохо", "в принципе неплохо"],
-    fragment: "Неплохо",
-    short: "Мягкое завуалированное разочарование вместо похвалы",
-    explanation: "Русское «неплохо» в деловом или творческом контексте часто — мягкая критика или сдержанное недовольство, тогда как английское «not bad» обычно комплимент. Дословный перевод переворачивает оценку.",
-    alternative: "Unimpressive / Quite mediocre",
-    severity: "medium",
-    lossyTargets: ["not bad", "not too bad"],
-    preservedTargets: ["mediocre", "unimpressive", "disappointed", "so so", "посредственно", "так себе", "средне", "разочар"]
-  }
-];
-
 function getMockComparison(source: string, target: string): Omit<CompareResponse, 'mode' | 'fallback_reason'> {
-  const normSource = normalizeForCompare(source);
-  const normTarget = normalizeForCompare(target);
+  const normSource = normalizeForMatch(source);
+  const normTarget = normalizeForMatch(target);
 
   const issues: CompareIssue[] = [];
+  let anyPatternMatched = false;
 
-  for (const rule of COMPARE_RULES) {
-    const sourceMatched = rule.keys.some(key => normSource.includes(key));
+  for (const rule of CULTURAL_PATTERNS) {
+    const sourceMatched = rule.keys.some(key => normSource.includes(normalizeForMatch(key)));
     if (!sourceMatched) continue;
+    anyPatternMatched = true;
 
-    const preserved = rule.preservedTargets.some(marker => normTarget.includes(marker));
+    const preserved = rule.preserved_targets.some(marker => normTarget.includes(normalizeForMatch(marker)));
     if (preserved) continue;
 
-    const lossy = rule.lossyTargets.some(marker => normTarget.includes(marker));
+    const lossy = rule.lossy_targets.some(marker => normTarget.includes(normalizeForMatch(marker)));
     if (!lossy) continue;
 
     issues.push({
-      fragment: rule.fragment,
+      fragment: rule.phrase,
       short: rule.short,
       explanation: rule.explanation,
       alternative: rule.alternative,
@@ -612,12 +371,12 @@ function getMockComparison(source: string, target: string): Omit<CompareResponse
     });
   }
 
-  if (issues.length === 0 && !COMPARE_RULES.some(rule => rule.keys.some(key => normSource.includes(key)))) {
+  if (issues.length === 0 && !anyPatternMatched) {
     return {
       source,
       target,
       score: null,
-      verdict: "Unable to verify (no known demo pattern matched)",
+      verdict: 'Unable to verify (no known demo pattern matched)',
       issues: [],
     };
   }
@@ -627,7 +386,7 @@ function getMockComparison(source: string, target: string): Omit<CompareResponse
     source,
     target,
     score,
-    verdict: issues.length === 0 ? "Meaning preserved" : getVerdict(score),
+    verdict: issues.length === 0 ? 'Meaning preserved' : getVerdict(score),
     issues,
   };
 }

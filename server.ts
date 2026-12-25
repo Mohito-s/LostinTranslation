@@ -40,6 +40,7 @@ import { analyzeText, compareTranslation } from './src/lib/analyze';
 import { enhancePrompt, optimizePrompt } from './src/lib/enhance';
 import { hasUpstreamConfig, processChatCompletion } from './src/lib/chatProxy';
 import { getGeminiModel, hasLiveGeminiKey } from './src/lib/geminiClient';
+import { getCulturalPatterns, getSupportedPatternLanguages } from './src/lib/patterns';
 import { checkRateLimit } from './src/lib/rateLimit';
 import { getBenchmarkSummary, generateMarketingDraft, generateSvgBadge } from './src/lib/growth';
 
@@ -128,6 +129,18 @@ export async function createApp() {
       llm_mode: hasLiveGeminiKey() ? 'live' : 'mock',
       gemini_model: getGeminiModel(),
       upstream_configured: hasUpstreamConfig(),
+    });
+  });
+
+  // Open cultural patterns catalog (filterable by ?lang=ja&category=polite-refusal)
+  app.get('/api/patterns', (req, res) => {
+    const language = typeof req.query.lang === 'string' ? req.query.lang : undefined;
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const patterns = getCulturalPatterns({ language, category });
+    res.json({
+      total: patterns.length,
+      languages: getSupportedPatternLanguages(),
+      patterns,
     });
   });
 

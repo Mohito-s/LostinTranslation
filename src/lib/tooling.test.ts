@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { flattenTranslations, runI18nQa } from '../../scripts/qa-i18n';
+import { flattenTranslations, formatMarkdownSummary, runI18nQa } from '../../scripts/qa-i18n';
 import { createLitMcpServer } from '../mcp';
 
 let tempDir: string;
@@ -70,6 +70,24 @@ describe('i18n Cultural QA CLI (scripts/qa-i18n.ts)', () => {
     expect(report.flaggedCount).toBe(2); // refusal + schedule flagged, feedback preserved
     expect(report.averageScore).not.toBeNull();
     expect(report.entries.every(e => e.result.mode === 'mock')).toBe(true);
+  });
+
+  it('audits the bundled examples/locales pair and renders a Markdown summary', async () => {
+    const repoRoot = path.resolve(__dirname, '../..');
+    const report = await runI18nQa({
+      sourceFile: path.join(repoRoot, 'examples/locales/ru.json'),
+      targetFile: path.join(repoRoot, 'examples/locales/en.json'),
+      targetLanguage: 'en',
+    });
+
+    expect(report.checkedKeys).toBe(8);
+    expect(report.flaggedCount).toBe(4);
+    expect(report.averageScore).not.toBeNull();
+
+    const md = formatMarkdownSummary(report);
+    expect(md).toContain('LostInTranslation i18n Cultural QA');
+    expect(md).toContain('dialog.polite_refusal');
+    expect(md).toContain('feedback.work_ethic');
   });
 });
 

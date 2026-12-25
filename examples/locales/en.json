@@ -1,0 +1,14 @@
+{
+  "dialog": {
+    "polite_refusal": "Yes, but no",
+    "japanese_rsvp": "I will go if I can",
+    "schedule_note": "Tomorrow",
+    "departure_ritual": "Let's pause and sit quietly for a moment before we head out"
+  },
+  "feedback": {
+    "review_ok": "Quite mediocre",
+    "resignation": "Okay then",
+    "work_ethic": "Thanks for your hard work",
+    "german_boundary": "Off the clock, done for the day"
+  }
+}
