@@ -1,0 +1,62 @@
+name: 'LostInTranslation i18n Cultural QA'
+description: 'Audit source/target i18n JSON files for cultural and semantic meaning loss in CI.'
+inputs:
+  source-file:
+    description: 'Path to the source-language JSON file (e.g. locales/ru.json)'
+    required: true
+  target-file:
+    description: 'Path to the translated JSON file (e.g. locales/en.json)'
+    required: true
+  target-language:
+    description: 'Target language code (e.g. en, de, ja)'
+    required: false
+    default: 'en'
+  limit:
+    description: 'Maximum number of matched keys to audit'
+    required: false
+    default: '50'
+  min-score:
+    description: 'Fail the check if average score is below this threshold (0-100). Leave empty for advisory mode.'
+    required: false
+    default: ''
+  gemini-api-key:
+    description: 'Optional Gemini API key for live LLM analysis (runs in deterministic dataset mock mode when omitted)'
+    required: false
+    default: ''
+  gemini-model:
+    description: 'Optional Gemini model override (default: gemini-2.5-flash)'
+    required: false
+    default: 'gemini-2.5-flash'
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: Install LostInTranslation QA dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: npm ci --no-audit --no-fund
+
+    - name: Run Cultural QA audit
+      shell: bash
+      env:
+        GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
+        GEMINI_MODEL: ${{ inputs.gemini-model }}
+        SOURCE_FILE: ${{ github.workspace }}/${{ inputs.source-file }}
+        TARGET_FILE: ${{ github.workspace }}/${{ inputs.target-file }}
+        TARGET_LANG: ${{ inputs.target-language }}
+        KEY_LIMIT: ${{ inputs.limit }}
+        MIN_SCORE: ${{ inputs.min-score }}
+      working-directory: ${{ github.action_path }}/../../..
+      run: |
+        ARGS=("$SOURCE_FILE" "$TARGET_FILE" "--lang" "$TARGET_LANG" "--limit" "$KEY_LIMIT")
+        if [ -n "$MIN_SCORE" ]; then
+          ARGS+=("--min-score" "$MIN_SCORE")
+        fi
+        if [ -n "$GITHUB_STEP_SUMMARY" ]; then
+          ARGS+=("--markdown" "$GITHUB_STEP_SUMMARY")
+        fi
+        npx tsx scripts/qa-i18n.ts "${ARGS[@]}"

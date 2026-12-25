@@ -20,9 +20,14 @@
 - [x] CLI для Cultural QA файлов локализации (`npm run qa:i18n -- ru.json en.json`) с поддержкой вложенных JSON, UTF-8 BOM и `--min-score` для CI
 - [x] Stdio MCP-сервер (`npm run mcp`, `src/mcp.ts`) для подключения к Cursor, Claude Code и Antigravity (`lit_analyze_nuances`, `lit_compare_translation`, `lit_enhance_prompt`)
 
-## Фаза 3: Дальнейшие идеи
+## Фаза 3: Открытый датасет и CI-интеграция (завершено)
+
+- [x] Открытый расширяемый датасет культурных кейсов (`data/cultural-patterns.json`, 23 паттерна по 8 языкам: RU / JA / DE / ES / FR / EN / ZH / KO + JSON Schema + `GET /api/patterns`)
+- [x] Готовые примеры локализаций (`examples/locales/ru.json` ↔ `en.json`) для быстрого запуска `npm run qa:i18n`
+- [x] Готовый Composite GitHub Action (`.github/actions/i18n-qa/action.yml` + `examples/workflows/i18n-qa.yml`) с Markdown Summary в PR
+
+## Дальнейшие идеи
 
 - [ ] Публичный npm-пакет / клиентский SDK для Node и Python
 - [ ] Миграция `local_db.json` → PostgreSQL (`pg:migrate`)
-- [ ] Расширяемая открытая база культурных кейсов (RU / JA / DE / ES / FR / ZH)
-- [ ] GitHub Action на базе `npm run qa:i18n` для автоматического ревью локализаций в PR
+- [ ] Отображение живого бейджа `LIVE / MOCK` и метрик `gpt-tokenizer` в React UI

@@ -1,0 +1,24 @@
+name: i18n Cultural QA
+
+on:
+  pull_request:
+    paths:
+      - 'examples/locales/**'
+      - 'locales/**'
+
+jobs:
+  cultural-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Audit RU -> EN translations for cultural meaning loss
+        uses: Mohito-s/LostinTranslation/.github/actions/i18n-qa@main
+        with:
+          source-file: examples/locales/ru.json
+          target-file: examples/locales/en.json
+          target-language: en
+          min-score: '70'
+          # Optional: add GEMINI_API_KEY repo secret for live Gemini 2.5 Flash analysis.
+          # Without it, the action runs offline using the open cultural-patterns.json dataset.
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}

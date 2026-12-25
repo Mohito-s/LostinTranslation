@@ -182,5 +182,11 @@ describe('HTTP API', () => {
     expect(chat.headers['x-lit-mode']).toBe('mock');
     expect(chat.headers['x-lit-bypassed']).toBe('true');
     expect(chat.headers['x-lit-bypass-reason']).toBe('below_min_length');
+
+    const patterns = await request(app).get('/api/patterns?lang=ja');
+    expect(patterns.status).toBe(200);
+    expect(patterns.body.total).toBeGreaterThanOrEqual(3);
+    expect(patterns.body.languages).toContain('ja');
+    expect(patterns.body.patterns.every((p: any) => p.language === 'ja')).toBe(true);
   });
 });

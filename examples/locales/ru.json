@@ -1,0 +1,14 @@
+{
+  "dialog": {
+    "polite_refusal": "Да, но нет",
+    "japanese_rsvp": "行けたら行く",
+    "schedule_note": "Mañana",
+    "departure_ritual": "Посидим на дорожку"
+  },
+  "feedback": {
+    "review_ok": "Ну в принципе неплохо",
+    "resignation": "Ну и ладно",
+    "work_ethic": "お疲れ様です",
+    "german_boundary": "Feierabend"
+  }
+}
