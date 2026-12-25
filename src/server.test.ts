@@ -188,5 +188,112 @@ describe('HTTP API', () => {
     expect(patterns.body.total).toBeGreaterThanOrEqual(3);
     expect(patterns.body.languages).toContain('ja');
     expect(patterns.body.patterns.every((p: any) => p.language === 'ja')).toBe(true);
+    expect(health.body.router).toBeDefined();
+    expect(health.body.router.strategy).toBe('free_first');
+  });
+
+  it('enforces maxTextChars validation (400) across text endpoints', async () => {
+    const { resetConfigCache } = await import('./lib/config.ts');
+    process.env.LIT_MAX_TEXT_CHARS = '100';
+    resetConfigCache();
+
+    const longText = 'x'.repeat(120);
+    const analyzeRes = await request(app).post('/api/analyze').send({ text: longText });
+    expect(analyzeRes.status).toBe(400);
+
+    const compareRes = await request(app)
+      .post('/api/compare')
+      .send({ source_text: longText, target_text: 'ok' });
+    expect(compareRes.status).toBe(400);
+
+    const optRes = await request(app).post('/api/optimize-prompt').send({ prompt: longText });
+    expect(optRes.status).toBe(400);
+
+    const chatRes = await request(app)
+      .post('/v1/chat/completions')
+      .send({ messages: [{ role: 'user', content: longText }] });
+    expect(chatRes.status).toBe(400);
+
+    delete process.env.LIT_MAX_TEXT_CHARS;
+    resetConfigCache();
+  });
+
+  it('enforces anonymous IP rate limits on /api/optimize-prompt and /v1/chat/completions', async () => {
+    const { resetConfigCache } = await import('./lib/config.ts');
+    const { resetRateLimitState } = await import('./lib/rateLimit.ts');
+    process.env.RATE_LIMIT_FREE_IP = '2';
+    resetConfigCache();
+    resetRateLimitState();
+
+    const r1 = await request(app).post('/api/optimize-prompt').send({ prompt: 'Сделай отказ' });
+    expect(r1.status).toBe(200);
+    expect(r1.headers['x-ratelimit-remaining']).toBe('1');
+
+    const r2 = await request(app)
+      .post('/v1/chat/completions')
+      .send({ messages: [{ role: 'user', content: 'Привет' }] });
+    expect(r2.status).toBe(200);
+    expect(r2.headers['x-ratelimit-remaining']).toBe('0');
+
+    const r3 = await request(app).post('/api/optimize-prompt').send({ prompt: 'Ещё раз' });
+    expect(r3.status).toBe(429);
+
+    delete process.env.RATE_LIMIT_FREE_IP;
+    resetConfigCache();
+    resetRateLimitState();
+  });
+
+  it('enforces auth rate limiting, paid key guard, OAuth prod guard, and JSON 404 for unknown /api/* & /v1/*', async () => {
+    const { resetConfigCache } = await import('./lib/config.ts');
+    const { resetRateLimitState } = await import('./lib/rateLimit.ts');
+
+    // 1. JSON 404 for unknown /api/* and /v1/*
+    const api404 = await request(app).get('/api/unknown-route-check');
+    expect(api404.status).toBe(404);
+    expect(api404.body.error).toBe('API endpoint not found');
+
+    const v1404 = await request(app).get('/v1/unknown-route-check');
+    expect(v1404.status).toBe(404);
+    expect(v1404.body.error.code).toBe('not_found');
+
+    // 2. Paid key blocked when ALLOW_SELF_SERVE_PAID_KEYS=false
+    process.env.ALLOW_SELF_SERVE_PAID_KEYS = 'false';
+    resetConfigCache();
+
+    await request(app).post('/api/auth/register').send({ email: 'paidguard@example.com', password: 'secret123' });
+    const login = await request(app).post('/api/auth/login').send({ email: 'paidguard@example.com', password: 'secret123' });
+    const token = login.body.token;
+
+    const paidKeyRes = await request(app)
+      .post('/api/keys')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'Paid Attempt', tier: 'paid' });
+    expect(paidKeyRes.status).toBe(403);
+
+    // 3. OAuth blocked in production unless ALLOW_DEMO_OAUTH=true
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    delete process.env.ALLOW_DEMO_OAUTH;
+    resetConfigCache();
+
+    const prodOauth = await request(app).post('/api/auth/oauth').send({ provider: 'github' });
+    expect(prodOauth.status).toBe(403);
+
+    process.env.NODE_ENV = prevNodeEnv;
+    delete process.env.ALLOW_SELF_SERVE_PAID_KEYS;
+
+    // 4. Auth rate limiting
+    process.env.RATE_LIMIT_AUTH_MAX = '2';
+    resetConfigCache();
+    resetRateLimitState();
+
+    await request(app).post('/api/auth/login').send({ email: 'a@b.com', password: 'wrongpassword' });
+    await request(app).post('/api/auth/login').send({ email: 'a@b.com', password: 'wrongpassword' });
+    const limited = await request(app).post('/api/auth/login').send({ email: 'a@b.com', password: 'wrongpassword' });
+    expect(limited.status).toBe(429);
+
+    delete process.env.RATE_LIMIT_AUTH_MAX;
+    resetConfigCache();
+    resetRateLimitState();
   });
 });

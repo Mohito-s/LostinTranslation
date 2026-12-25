@@ -1,12 +1,24 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { 
   getBenchmarkSummary, 
   generateMarketingDraft, 
   generateSvgBadge,
   CULTURAL_BENCHMARK_CASES 
 } from './growth';
+import { resetConfigCache } from './config';
 
 describe('Growth & Autonomous Marketing API', () => {
+  const savedAppUrl = process.env.APP_URL;
+
+  afterEach(() => {
+    if (savedAppUrl === undefined) {
+      delete process.env.APP_URL;
+    } else {
+      process.env.APP_URL = savedAppUrl;
+    }
+    resetConfigCache();
+  });
+
   it('returns valid benchmark data with rankings', () => {
     const summary = getBenchmarkSummary();
     expect(summary.cases.length).toBeGreaterThan(0);
@@ -48,5 +60,19 @@ describe('Growth & Autonomous Marketing API', () => {
     expect(badge).toContain('<svg');
     expect(badge).toContain('cultural QA');
     expect(badge).toContain('Passed 95/100');
+  });
+
+  it('escapes XML/HTML characters in generateSvgBadge to prevent SVG XSS', () => {
+    const badge = generateSvgBadge('</text><script>alert("xss")</script>', "99&'<>");
+    expect(badge).not.toContain('<script>');
+    expect(badge).toContain('&lt;/text&gt;&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;');
+    expect(badge).toContain('99&amp;&#39;&lt;&gt;');
+  });
+
+  it('uses publicUrl from config in marketing drafts', () => {
+    process.env.APP_URL = 'https://lit.custom-domain.example';
+    resetConfigCache();
+    const draft = generateMarketingDraft('habr');
+    expect(draft.content).toContain('https://lit.custom-domain.example');
   });
 });

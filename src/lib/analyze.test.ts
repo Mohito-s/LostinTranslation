@@ -1,8 +1,26 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { analyzeText, compareTranslation } from './analyze';
+import { resetConfigCache } from './config';
+import { ProviderPolicyError } from './modelPolicy';
+import { resetRouterState } from './providerRouter';
 
 beforeEach(() => {
   delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  resetConfigCache();
+  resetRouterState();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  resetConfigCache();
+  resetRouterState();
 });
 
 describe('analyzeText mock fallback (no API key)', () => {
@@ -63,5 +81,61 @@ describe('compareTranslation mock fallback (no API key)', () => {
     const res = await compareTranslation('Hello world', 'Привет мир');
     expect(res.score).toBeNull();
     expect(res.issues.length).toBe(0);
+  });
+});
+
+describe('analyze & compare via multi-provider router', () => {
+  it('routes analyzeText through non-Chinese provider and attaches provider metadata', async () => {
+    process.env.GROQ_API_KEY = 'gsk_test';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  literal_translation: 'We will sit on the road',
+                  found: true,
+                  items: [
+                    {
+                      fragment: 'Посидим на дорожку',
+                      short: 'Pre-departure quiet ritual',
+                      explanation: 'Traditional Russian pause before travel.',
+                      alternative: 'Let us sit quietly for a moment before we head out',
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+          usage: { total_tokens: 88 },
+        }),
+        { status: 200 }
+      )
+    );
+
+    const res = await analyzeText('Посидим на дорожку', 'en');
+    expect(res.mode).toBe('live');
+    expect(res.provider).toBe('groq');
+    expect(res.model).toBe('llama-3.3-70b-versatile');
+    expect(res.provider_tier).toBe('free');
+    expect(res.found).toBe(true);
+    expect(res.items[0].fragment).toBe('Посидим на дорожку');
+  });
+
+  it('routes compareTranslation through router and falls back to mock with reason on failure', async () => {
+    process.env.GROQ_API_KEY = 'gsk_test';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('Upstream error', { status: 503 }));
+
+    const res = await compareTranslation('行けたら行く', 'I will go if I can', 'en');
+    expect(res.mode).toBe('mock');
+    expect(res.fallback_reason).toContain('503');
+    expect(res.issues.length).toBeGreaterThan(0);
+  });
+
+  it('rejects explicit Chinese preferredProvider via ProviderPolicyError', async () => {
+    await expect(
+      analyzeText('Да, но нет', 'en', { preferredProvider: 'deepseek' })
+    ).rejects.toThrow(ProviderPolicyError);
   });
 });

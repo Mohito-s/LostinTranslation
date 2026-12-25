@@ -2,23 +2,34 @@ import crypto from 'crypto';
 import { promisify } from 'util';
 import { Request, Response, NextFunction } from 'express';
 import logger from './logger';
+import { getAppConfig } from './config';
 
 const SALT_LENGTH = 16;
-const ITERATIONS = 10000;
+const LEGACY_ITERATIONS = 10000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
+const DEV_FALLBACK_SECRET = 'lit_insecure_dev_secret_only_for_local_demo';
 
 // Session token secret - must be provided via env in production.
 // In development a warning is shown and an insecure fallback is used so the
 // demo keeps working out of the box. Never rely on this fallback in production.
-const SESSION_SECRET = process.env.SESSION_SECRET;
-if (!SESSION_SECRET) {
+if (!process.env.SESSION_SECRET) {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('SESSION_SECRET environment variable is required in production.');
   }
   logger.warn('[auth] SESSION_SECRET is not set. Using an insecure development fallback. Set SESSION_SECRET in production.');
 }
-const JWT_SECRET = SESSION_SECRET || 'lit_insecure_dev_secret_only_for_local_demo';
+
+function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (secret && secret.trim().length > 0) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET environment variable is required in production.');
+  }
+  return DEV_FALLBACK_SECRET;
+}
 
 const pbkdf2Async = promisify(crypto.pbkdf2);
 
@@ -26,9 +37,23 @@ const pbkdf2Async = promisify(crypto.pbkdf2);
  * Hashes a plaintext password using PBKDF2 with a random salt.
  */
 export async function hashPassword(password: string): Promise<string> {
+  const { pbkdf2Iterations } = getAppConfig().auth;
   const salt = crypto.randomBytes(SALT_LENGTH).toString('hex');
-  const hash = (await pbkdf2Async(password, salt, ITERATIONS, KEY_LENGTH, DIGEST)).toString('hex');
+  const hash = (await pbkdf2Async(password, salt, pbkdf2Iterations, KEY_LENGTH, DIGEST)).toString('hex');
   return `${salt}:${hash}`;
+}
+
+async function verifyWithIterations(
+  password: string,
+  salt: string,
+  originalHash: string,
+  iterations: number
+): Promise<boolean> {
+  const hash = (await pbkdf2Async(password, salt, iterations, KEY_LENGTH, DIGEST)).toString('hex');
+  if (hash.length !== originalHash.length) return false;
+  const hashBuf = Buffer.from(hash, 'utf-8');
+  const origBuf = Buffer.from(originalHash, 'utf-8');
+  return crypto.timingSafeEqual(hashBuf, origBuf);
 }
 
 /**
@@ -38,11 +63,14 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   try {
     const [salt, originalHash] = storedHash.split(':');
     if (!salt || !originalHash) return false;
-    const hash = (await pbkdf2Async(password, salt, ITERATIONS, KEY_LENGTH, DIGEST)).toString('hex');
-    if (hash.length !== originalHash.length) return false;
-    const hashBuf = Buffer.from(hash, 'utf-8');
-    const origBuf = Buffer.from(originalHash, 'utf-8');
-    return crypto.timingSafeEqual(hashBuf, origBuf);
+    const { pbkdf2Iterations } = getAppConfig().auth;
+    if (await verifyWithIterations(password, salt, originalHash, pbkdf2Iterations)) {
+      return true;
+    }
+    if (pbkdf2Iterations !== LEGACY_ITERATIONS) {
+      return await verifyWithIterations(password, salt, originalHash, LEGACY_ITERATIONS);
+    }
+    return false;
   } catch (err) {
     return false;
   }
@@ -52,9 +80,10 @@ export async function verifyPassword(password: string, storedHash: string): Prom
  * Generates a signed stateless token containing the user's details.
  */
 export function generateToken(userId: string | number, email: string): string {
-  const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000; // 30 days
+  const { tokenTtlMs } = getAppConfig().auth;
+  const expiresAt = Date.now() + tokenTtlMs;
   const payload = `${userId}:${email}:${expiresAt}`;
-  const signature = crypto.createHmac('sha256', JWT_SECRET).update(payload).digest('hex');
+  const signature = crypto.createHmac('sha256', getSessionSecret()).update(payload).digest('hex');
   return Buffer.from(`${payload}.${signature}`).toString('base64');
 }
 
@@ -76,7 +105,7 @@ export function verifyToken(token: string): AuthenticatedUser | null {
 
     const payload = decoded.slice(0, sepIndex);
     const signature = decoded.slice(sepIndex + 1);
-    const expectedSignature = crypto.createHmac('sha256', JWT_SECRET).update(payload).digest('hex');
+    const expectedSignature = crypto.createHmac('sha256', getSessionSecret()).update(payload).digest('hex');
     if (signature.length !== expectedSignature.length) return null;
     const sigBuf = Buffer.from(signature, 'utf-8');
     const expBuf = Buffer.from(expectedSignature, 'utf-8');

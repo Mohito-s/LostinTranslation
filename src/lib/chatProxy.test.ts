@@ -1,18 +1,29 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { processChatCompletion, shouldOptimizeMessage } from './chatProxy';
+import { resetConfigCache } from './config';
 import { clearPromptOptimizationCache } from './enhance';
+import { resetRouterState } from './providerRouter';
 
 beforeEach(() => {
   delete process.env.OPENAI_API_KEY;
   delete process.env.UPSTREAM_BASE_URL;
   delete process.env.UPSTREAM_API_KEY;
   delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
   delete process.env.LIT_MIN_OPTIMIZE_CHARS;
+  delete process.env.LIT_DEFAULT_PROXY_MODEL;
+  delete process.env.LIT_PROXY_REPLY_LANG;
+  delete process.env.LIT_LLM_TIMEOUT_MS;
+  resetConfigCache();
+  resetRouterState();
   clearPromptOptimizationCache();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resetConfigCache();
+  resetRouterState();
+  clearPromptOptimizationCache();
 });
 
 describe('chatProxy (OpenAI Drop-in Proxy)', () => {
@@ -78,7 +89,7 @@ describe('chatProxy (OpenAI Drop-in Proxy)', () => {
     expect(shortRes.completion.lit_bridge?.bypassed).toBe(true);
   });
 
-  it('forwards tools and messages to custom UPSTREAM_BASE_URL (OpenRouter / Ollama)', async () => {
+  it('forwards tools and messages to custom UPSTREAM_BASE_URL without blocking caller model (e.g. qwen2.5:7b)', async () => {
     process.env.UPSTREAM_BASE_URL = 'http://localhost:11434/v1/';
     process.env.UPSTREAM_API_KEY = 'test-key';
 
@@ -113,11 +124,64 @@ describe('chatProxy (OpenAI Drop-in Proxy)', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
     expect(url).toBe('http://localhost:11434/v1/chat/completions');
+    expect(init?.signal).toBeDefined();
     const sentBody = JSON.parse(String(init?.body));
+    expect(sentBody.model).toBe('qwen2.5:7b');
     expect(sentBody.tools).toEqual(tools);
     expect(sentBody.tool_choice).toBe('auto');
     expect(res.mode).toBe('live');
     expect(res.completion.lit_bridge?.upstream).toBe('openai-compatible');
     expect(res.completion.choices[0].message.content).toBe('Upstream reply');
+  });
+
+  it('respects LIT_DEFAULT_PROXY_MODEL, target_output_language, and routes internal fallback via providerRouter', async () => {
+    process.env.LIT_DEFAULT_PROXY_MODEL = 'claude-3-5-sonnet';
+    process.env.GROQ_API_KEY = 'gsk_test';
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      // Call 1: optimizePrompt structured JSON; Call 2: chat completion fallback
+      if (body.response_format) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    source_language: 'ru',
+                    english_prompt: 'Polite refusal without burning bridges.',
+                    system_directive: 'Reply in English',
+                    cultural_nuances_preserved: ['Face-saving refusal'],
+                  }),
+                },
+              },
+            ],
+            usage: { total_tokens: 10 },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Router completion reply' } }],
+          usage: { total_tokens: 20 },
+        }),
+        { status: 200 }
+      );
+    });
+
+    const res = await processChatCompletion({
+      target_output_language: 'English',
+      messages: [
+        { role: 'user', content: 'Сделай мне вежливый, но твердый отказ подрядчику, чтобы не обидеть человека и не сжечь мосты' },
+      ],
+    });
+
+    expect(res.completion.model).toBe('claude-3-5-sonnet');
+    expect(res.optimized?.target_output_language).toBe('English');
+    expect(res.mode).toBe('live');
+    expect(res.completion.lit_bridge?.upstream).toBe('router');
+    expect(res.completion.lit_bridge?.provider).toBe('groq');
+    expect(res.completion.choices[0].message.content).toBe('Router completion reply');
   });
 });

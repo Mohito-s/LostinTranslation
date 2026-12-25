@@ -1,3 +1,6 @@
+// DEPRECATED: Legacy Firestore rules preserved for historical reference only.
+// Runtime persistence in LostInTranslation uses PostgreSQL (DATABASE_URL) or local_db.json.
+// Do NOT deploy these rules for active production data (see src/lib/db.ts).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

@@ -15,56 +15,105 @@ import YAML from 'yamljs';
 import helmet from 'helmet';
 
 // Import local business logic
-import { 
-  getDb, 
-  generateApiKey, 
-  revokeApiKey, 
-  validateApiKey, 
+import { getAppConfig } from './src/lib/config';
+import {
+  generateApiKey,
+  revokeApiKey,
+  validateApiKey,
   addUsageLog,
   createUser,
   getUserByEmail,
-  getUserById,
   getUserKeys,
-  getUserLogs,
+  getUserStatsSummary,
   closeDb
 } from './src/lib/db';
-import { 
-  hashPassword, 
-  verifyPassword, 
-  generateToken, 
-  requireAuth, 
-  optionalAuth, 
-  AuthenticatedRequest 
+import {
+  hashPassword,
+  verifyPassword,
+  generateToken,
+  requireAuth,
+  optionalAuth,
+  AuthenticatedRequest
 } from './src/lib/auth';
 import { analyzeText, compareTranslation } from './src/lib/analyze';
 import { enhancePrompt, optimizePrompt } from './src/lib/enhance';
 import { hasUpstreamConfig, processChatCompletion } from './src/lib/chatProxy';
-import { getGeminiModel, hasLiveGeminiKey } from './src/lib/geminiClient';
+import { getGeminiModel } from './src/lib/geminiClient';
 import { getCulturalPatterns, getSupportedPatternLanguages } from './src/lib/patterns';
-import { checkRateLimit } from './src/lib/rateLimit';
+import { getRouterHealthSummary, hasLiveLlmProvider } from './src/lib/providerRouter';
+import { checkAuthRateLimit, checkRateLimit } from './src/lib/rateLimit';
 import { getBenchmarkSummary, generateMarketingDraft, generateSvgBadge } from './src/lib/growth';
+import {
+  buildOpenApiJsonDocument,
+  getOpenAiModelsList,
+  loadOpenApiYamlText
+} from './src/lib/symbiosis';
+import {
+  createIntegrationsRouter,
+  extractBearerOrApiKey,
+  resolveClientIp,
+  resolveRequestOrigin
+} from './src/routes/integrations';
+
+function setProviderHeaders(
+  res: express.Response,
+  meta: { provider?: string; model?: string; provider_tier?: string }
+): void {
+  if (meta.provider) res.setHeader('X-LIT-Provider', meta.provider);
+  if (meta.model) res.setHeader('X-LIT-Model', meta.model);
+  if (meta.provider_tier) res.setHeader('X-LIT-Provider-Tier', meta.provider_tier);
+}
 
 export async function createApp() {
   const app = express();
+  const config = getAppConfig();
 
   // Security headers (CSP, XSS, clickjacking protection)
   app.use(helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        fontSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'", 'https:', 'ws:', 'wss:'],
+      },
+    },
   }));
 
   // Middleware to parse json bodies
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: config.jsonBodyLimit }));
+
+  // Clean 400/413 JSON response on malformed or oversized JSON request bodies (prevent HTML stack traces)
+  app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof SyntaxError && (err as any).status === 400 && 'body' in err) {
+      res.status(400).json({ error: 'Invalid JSON payload' });
+      return;
+    }
+    if (err?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Invalid JSON payload' });
+      return;
+    }
+    if (err?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'Request payload too large' });
+      return;
+    }
+    next(err);
+  });
 
   // CORS: '*' by default (public API), or a comma-separated allowlist via CORS_ORIGIN
-  const corsOrigin = process.env.CORS_ORIGIN || '*';
   app.use(cors({
-    origin: corsOrigin === '*' ? true : corsOrigin.split(',').map(s => s.trim()),
+    origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map(s => s.trim()),
   }));
 
   // Trust proxies when running behind Cloud Run / nginx (TRUST_PROXY=true or hop count).
   const trustProxy = process.env.TRUST_PROXY;
   if (trustProxy) {
-    app.set('trust proxy', trustProxy === 'true' ? true : Number(trustProxy));
+    app.set(
+      'trust proxy',
+      trustProxy === 'true' ? true : trustProxy === 'false' ? false : Number(trustProxy) || 1
+    );
   }
 
   // Swagger UI for API docs
@@ -91,44 +140,41 @@ export async function createApp() {
     app.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
   }
 
+  // OpenAPI JSON (3.1.0 for ChatGPT Custom GPT Actions) & YAML
+  app.get('/openapi.json', (req, res) => {
+    try {
+      res.json(buildOpenApiJsonDocument(resolveRequestOrigin(req)));
+    } catch (err) {
+      logger.error({ err }, 'Failed to generate /openapi.json');
+      res.status(500).json({ error: 'Failed to generate OpenAPI JSON specification' });
+    }
+  });
 
-  // Helper to extract client IP address accurately (with IP spoofing protection)
-  const getClientIp = (req: express.Request): string => {
-    const isTrustProxy = process.env.TRUST_PROXY === 'true' || process.env.TRUST_PROXY === '1';
-    if (isTrustProxy) {
-      const forwarded = req.headers['x-forwarded-for'];
-      if (forwarded) {
-        const ip = Array.isArray(forwarded) ? forwarded[0] : forwarded.split(',')[0];
-        return ip.trim();
-      }
+  app.get('/openapi.yaml', (_req, res) => {
+    try {
+      const yamlText = loadOpenApiYamlText();
+      res.setHeader('Content-Type', 'application/yaml; charset=utf-8');
+      res.send(yamlText);
+    } catch (err) {
+      logger.error({ err }, 'Failed to load /openapi.yaml');
+      res.status(500).json({ error: 'Failed to load OpenAPI YAML specification' });
     }
-    return req.socket.remoteAddress || '127.0.0.1';
-  };
-
-  // Helper to extract API key from headers or request body
-  const extractApiKey = (req: express.Request): string => {
-    const apiKeyHeader = req.headers['x-api-key'] || req.headers['authorization'];
-    if (apiKeyHeader && typeof apiKeyHeader === 'string') {
-      return apiKeyHeader.replace(/^Bearer\s+/i, '').trim();
-    }
-    if (req.body && typeof req.body.api_key === 'string') {
-      return req.body.api_key.trim();
-    }
-    return '';
-  };
+  });
 
   // ==========================================
-  // HEALTH CHECK
+  // HEALTH CHECK & PATTERNS
   // ==========================================
 
   app.get('/api/health', (_req, res) => {
+    const routerSummary = getRouterHealthSummary();
     res.json({
       status: 'ok',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
-      llm_mode: hasLiveGeminiKey() ? 'live' : 'mock',
+      llm_mode: hasLiveLlmProvider() ? 'live' : 'mock',
       gemini_model: getGeminiModel(),
       upstream_configured: hasUpstreamConfig(),
+      router: routerSummary,
     });
   });
 
@@ -151,6 +197,19 @@ export async function createApp() {
   // Register a new developer user
   app.post('/api/auth/register', async (req, res) => {
     try {
+      const ip = resolveClientIp(req);
+      const authLimit = checkAuthRateLimit(ip);
+      if (!authLimit.allowed) {
+        if (authLimit.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(authLimit.retryAfterSeconds));
+        }
+        res.status(429).json({
+          error: 'Too many authentication attempts. Please try again later.',
+          retryAfterSeconds: authLimit.retryAfterSeconds,
+        });
+        return;
+      }
+
       const { email, password } = req.body;
       if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
         res.status(400).json({ error: 'Email and password are required' });
@@ -185,6 +244,19 @@ export async function createApp() {
   // Login developer user
   app.post('/api/auth/login', async (req, res) => {
     try {
+      const ip = resolveClientIp(req);
+      const authLimit = checkAuthRateLimit(ip);
+      if (!authLimit.allowed) {
+        if (authLimit.retryAfterSeconds) {
+          res.setHeader('Retry-After', String(authLimit.retryAfterSeconds));
+        }
+        res.status(429).json({
+          error: 'Too many authentication attempts. Please try again later.',
+          retryAfterSeconds: authLimit.retryAfterSeconds,
+        });
+        return;
+      }
+
       const { email, password } = req.body;
       if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
         res.status(400).json({ error: 'Email and password are required' });
@@ -221,6 +293,12 @@ export async function createApp() {
   // OAuth fast login / simulation for GitHub, Google, Yandex, Telegram
   app.post('/api/auth/oauth', async (req, res) => {
     try {
+      const currentConfig = getAppConfig();
+      if (process.env.NODE_ENV === 'production' && !currentConfig.auth.allowDemoOAuth) {
+        res.status(403).json({ error: 'Demo OAuth simulation is disabled in production.' });
+        return;
+      }
+
       const { provider, email: customEmail } = req.body;
       const validProviders = ['github', 'google', 'yandex', 'telegram'];
       if (!provider || !validProviders.includes(provider)) {
@@ -228,11 +306,6 @@ export async function createApp() {
         return;
       }
 
-      // Security: Disallow arbitrary customEmail override in production
-      if (process.env.NODE_ENV === 'production' && customEmail && process.env.ALLOW_DEMO_OAUTH !== 'true') {
-        res.status(403).json({ error: 'Custom OAuth email override is disabled in production.' });
-        return;
-      }
       const defaultEmails: Record<string, string> = {
         github: 'developer@github.com',
         google: 'developer@gmail.com',
@@ -266,22 +339,37 @@ export async function createApp() {
   });
 
   // ==========================================
+  // MULTISYMBIOSIS INTEGRATIONS & /v1/models
+  // ==========================================
+
+  app.use('/api/integrations', createIntegrationsRouter());
+
+  app.get('/v1/models', (_req, res) => {
+    res.json(getOpenAiModelsList());
+  });
+
+  // ==========================================
   // API ENDPOINTS
   // ==========================================
 
-  // 1. POST /api/analyze - Analyze Russian text for cultural losses
+  // 1. POST /api/analyze - Analyze text for cultural losses
   app.post('/api/analyze', optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
+      const currentConfig = getAppConfig();
       const { text, target_language } = req.body;
-      const targetLang = target_language || 'en';
+      const targetLang = target_language || currentConfig.defaultTargetLanguage;
 
       if (!text || typeof text !== 'string') {
         res.status(400).json({ error: 'Text field is required and must be a string' });
         return;
       }
+      if (text.length > currentConfig.maxTextChars) {
+        res.status(400).json({ error: `Text exceeds maximum length of ${currentConfig.maxTextChars} characters` });
+        return;
+      }
 
       // Check for API key in header or body
-      const apiKeyString = extractApiKey(req);
+      const apiKeyString = extractBearerOrApiKey(req);
 
       let activeKeyObj = null;
       if (apiKeyString) {
@@ -293,75 +381,7 @@ export async function createApp() {
       }
 
       // Check Rate Limit
-      const ip = getClientIp(req);
-      const limitCheck = await checkRateLimit(ip, activeKeyObj);
-
-      if (!limitCheck.allowed) {
-        res.status(429).json({
-          error: 'Rate limit exceeded',
-          limit: limitCheck.limit,
-          remaining: limitCheck.remaining,
-          resetHours: limitCheck.resetHours,
-          message: activeKeyObj 
-            ? `Your API key has hit its limit of ${limitCheck.limit} requests per 24 hours.`
-            : `Your anonymous IP has hit its daily demo limit of ${limitCheck.limit} requests. Please register for a free API key on the Developer Dashboard to continue.`
-        });
-        return;
-      }
-
-      // Call Gemini model
-      const result = await analyzeText(text, targetLang);
-
-      // Save to usage log
-      await addUsageLog({
-        userId: activeKeyObj ? activeKeyObj.userId : (req.user ? req.user.id : null),
-        apiKey: activeKeyObj ? activeKeyObj.key : 'free',
-        endpoint: 'analyze',
-        textLength: text.length,
-        lossesDetected: result.items.length,
-        success: true,
-        ipAddress: ip
-      });
-
-      // Append rate limit & mode headers
-      res.setHeader('X-LIT-Mode', result.mode);
-      res.setHeader('X-RateLimit-Limit', limitCheck.limit);
-      res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
-      
-      res.json(result);
-    } catch (error) {
-      logger.error({ err: error }, 'Error in /api/analyze');
-      res.status(500).json({ error: 'Internal server error analyzing text' });
-    }
-  });
-
-  // 2. POST /api/compare - Cultural QA: compare a translation against the source
-  app.post('/api/compare', optionalAuth, async (req: AuthenticatedRequest, res) => {
-    try {
-      const { source_text, target_text, target_language } = req.body;
-      const targetLang = target_language || 'en';
-
-      if (!source_text || typeof source_text !== 'string' || !target_text || typeof target_text !== 'string') {
-        res.status(400).json({
-          error: 'source_text and target_text are required and must be strings'
-        });
-        return;
-      }
-
-      // Check for API key in header or body
-      const apiKeyString = extractApiKey(req);
-
-      let activeKeyObj = null;
-      if (apiKeyString) {
-        activeKeyObj = await validateApiKey(apiKeyString);
-        if (!activeKeyObj) {
-          res.status(401).json({ error: 'Invalid or revoked API key' });
-          return;
-        }
-      }
-
-      // Check Rate Limit
-      const ip = getClientIp(req);
+      const ip = resolveClientIp(req);
       const limitCheck = await checkRateLimit(ip, activeKeyObj);
 
       if (!limitCheck.allowed) {
@@ -377,7 +397,82 @@ export async function createApp() {
         return;
       }
 
-      // Call Gemini model
+      // Call multi-provider translation router
+      const result = await analyzeText(text, targetLang);
+
+      // Save to usage log
+      await addUsageLog({
+        userId: activeKeyObj ? activeKeyObj.userId : (req.user ? req.user.id : null),
+        apiKey: activeKeyObj ? activeKeyObj.key : 'free',
+        endpoint: 'analyze',
+        textLength: text.length,
+        lossesDetected: result.items.length,
+        success: true,
+        ipAddress: ip
+      });
+
+      // Append rate limit, mode & provider headers
+      res.setHeader('X-LIT-Mode', result.mode);
+      setProviderHeaders(res, result);
+      res.setHeader('X-RateLimit-Limit', limitCheck.limit);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
+
+      res.json(result);
+    } catch (error) {
+      logger.error({ err: error }, 'Error in /api/analyze');
+      res.status(500).json({ error: 'Internal server error analyzing text' });
+    }
+  });
+
+  // 2. POST /api/compare - Cultural QA: compare a translation against the source
+  app.post('/api/compare', optionalAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const currentConfig = getAppConfig();
+      const { source_text, target_text, target_language } = req.body;
+      const targetLang = target_language || currentConfig.defaultTargetLanguage;
+
+      if (!source_text || typeof source_text !== 'string' || !target_text || typeof target_text !== 'string') {
+        res.status(400).json({
+          error: 'source_text and target_text are required and must be strings'
+        });
+        return;
+      }
+      if (source_text.length > currentConfig.maxTextChars || target_text.length > currentConfig.maxTextChars) {
+        res.status(400).json({
+          error: `source_text and target_text must each be at most ${currentConfig.maxTextChars} characters`
+        });
+        return;
+      }
+
+      // Check for API key in header or body
+      const apiKeyString = extractBearerOrApiKey(req);
+
+      let activeKeyObj = null;
+      if (apiKeyString) {
+        activeKeyObj = await validateApiKey(apiKeyString);
+        if (!activeKeyObj) {
+          res.status(401).json({ error: 'Invalid or revoked API key' });
+          return;
+        }
+      }
+
+      // Check Rate Limit
+      const ip = resolveClientIp(req);
+      const limitCheck = await checkRateLimit(ip, activeKeyObj);
+
+      if (!limitCheck.allowed) {
+        res.status(429).json({
+          error: 'Rate limit exceeded',
+          limit: limitCheck.limit,
+          remaining: limitCheck.remaining,
+          resetHours: limitCheck.resetHours,
+          message: activeKeyObj
+            ? `Your API key has hit its limit of ${limitCheck.limit} requests per 24 hours.`
+            : `Your anonymous IP has hit its daily demo limit of ${limitCheck.limit} requests. Please register for a free API key on the Developer Dashboard to continue.`
+        });
+        return;
+      }
+
       const result = await compareTranslation(source_text, target_text, targetLang);
 
       // Save to usage log
@@ -391,10 +486,11 @@ export async function createApp() {
         ipAddress: ip
       });
 
-      // Append rate limit & mode headers
+      // Append rate limit, mode & provider headers
       res.setHeader('X-LIT-Mode', result.mode);
+      setProviderHeaders(res, result);
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
-      res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
 
       res.json(result);
     } catch (error) {
@@ -406,6 +502,7 @@ export async function createApp() {
   // 3. POST /api/enhance - Main Product: Enrich developer prompt with cultural context block
   app.post('/api/enhance', optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
+      const currentConfig = getAppConfig();
       const { prompt, text } = req.body;
 
       if (!prompt || typeof prompt !== 'string') {
@@ -418,8 +515,15 @@ export async function createApp() {
         return;
       }
 
+      if (prompt.length > currentConfig.maxTextChars || text.length > currentConfig.maxTextChars) {
+        res.status(400).json({
+          error: `prompt and text must each be at most ${currentConfig.maxTextChars} characters`
+        });
+        return;
+      }
+
       // API Key is strictly MANDATORY for /api/enhance
-      const apiKeyString = extractApiKey(req);
+      const apiKeyString = extractBearerOrApiKey(req);
 
       if (!apiKeyString) {
         res.status(403).json({
@@ -436,7 +540,7 @@ export async function createApp() {
       }
 
       // Check Rate Limit
-      const ip = getClientIp(req);
+      const ip = resolveClientIp(req);
       const limitCheck = await checkRateLimit(ip, activeKeyObj);
 
       if (!limitCheck.allowed) {
@@ -450,7 +554,6 @@ export async function createApp() {
         return;
       }
 
-      // Call Gemini prompt enhancement logic
       const result = await enhancePrompt(prompt, text);
 
       // Save to usage log
@@ -464,10 +567,11 @@ export async function createApp() {
         ipAddress: ip
       });
 
-      // Append rate limit & mode headers
+      // Append rate limit, mode & provider headers
       res.setHeader('X-LIT-Mode', result.mode);
+      setProviderHeaders(res, result);
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
-      res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
 
       res.json(result);
     } catch (error) {
@@ -476,19 +580,26 @@ export async function createApp() {
     }
   });
 
-  // 3b. POST /api/optimize-prompt - Translate Russian prompt to high-density English, preserve cultural nuance & save up to 65% tokens in Claude/GPT
+  // 3b. POST /api/optimize-prompt - Translate Russian prompt to high-density English, preserve cultural nuance & save tokens
   app.post('/api/optimize-prompt', optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
+      const currentConfig = getAppConfig();
       const { prompt, targetLanguage, target_language } = req.body;
-      const targetLang = targetLanguage || target_language || 'Russian';
+      const targetLang = targetLanguage || target_language || currentConfig.defaultProxyReplyLanguage;
 
       if (!prompt || typeof prompt !== 'string') {
         res.status(400).json({ error: 'Prompt field is required and must be a string' });
         return;
       }
+      if (prompt.length > currentConfig.maxTextChars) {
+        res.status(400).json({
+          error: `Prompt exceeds maximum length of ${currentConfig.maxTextChars} characters`
+        });
+        return;
+      }
 
       // Check for API key in header or body
-      const apiKeyString = extractApiKey(req);
+      const apiKeyString = extractBearerOrApiKey(req);
       let activeKeyObj = null;
       if (apiKeyString) {
         activeKeyObj = await validateApiKey(apiKeyString);
@@ -499,7 +610,7 @@ export async function createApp() {
       }
 
       // Check Rate Limit
-      const ip = getClientIp(req);
+      const ip = resolveClientIp(req);
       const limitCheck = await checkRateLimit(ip, activeKeyObj);
 
       if (!limitCheck.allowed) {
@@ -508,7 +619,7 @@ export async function createApp() {
           limit: limitCheck.limit,
           remaining: limitCheck.remaining,
           resetHours: limitCheck.resetHours,
-          message: activeKeyObj 
+          message: activeKeyObj
             ? `Your API key has hit its limit of ${limitCheck.limit} requests per 24 hours.`
             : `Your anonymous IP has hit its daily demo limit of ${limitCheck.limit} requests.`
         });
@@ -517,23 +628,23 @@ export async function createApp() {
 
       const result = await optimizePrompt(prompt, targetLang);
 
-      // Save to usage log if key is provided
-      if (activeKeyObj) {
-        await addUsageLog({
-          userId: activeKeyObj.userId,
-          apiKey: activeKeyObj.key,
-          endpoint: 'optimize-prompt',
-          textLength: prompt.length,
-          lossesDetected: result.cultural_nuances_preserved.length,
-          success: true,
-          ipAddress: ip
-        });
-      }
+      // Save usage log for both authenticated keys and anonymous IP callers
+      await addUsageLog({
+        userId: activeKeyObj ? activeKeyObj.userId : (req.user ? req.user.id : null),
+        apiKey: activeKeyObj ? activeKeyObj.key : 'free',
+        endpoint: 'optimize-prompt',
+        textLength: prompt.length,
+        lossesDetected: result.cultural_nuances_preserved.length,
+        tokensSaved: result.token_stats.saved_gpt_tokens,
+        success: true,
+        ipAddress: ip
+      });
 
       res.setHeader('X-LIT-Mode', result.mode);
+      setProviderHeaders(res, result);
       res.setHeader('X-LIT-Cache-Hit', String(result.cache_hit));
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
-      res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
       res.json(result);
     } catch (error) {
       logger.error({ err: error }, 'Error in /api/optimize-prompt');
@@ -544,6 +655,7 @@ export async function createApp() {
   // 3c. POST /v1/chat/completions - OpenAI Drop-in Proxy with Semantic & Token Optimization
   app.post('/v1/chat/completions', optionalAuth, async (req: AuthenticatedRequest, res) => {
     try {
+      const currentConfig = getAppConfig();
       const { messages, stream } = req.body;
       if (!messages || !Array.isArray(messages) || messages.length === 0) {
         res.status(400).json({
@@ -557,8 +669,26 @@ export async function createApp() {
         return;
       }
 
+      let totalContentLen = 0;
+      for (const msg of messages) {
+        if (typeof msg?.content === 'string') {
+          totalContentLen += msg.content.length;
+        }
+      }
+      if (totalContentLen > currentConfig.maxTextChars) {
+        res.status(400).json({
+          error: {
+            message: `Total message text exceeds maximum length of ${currentConfig.maxTextChars} characters`,
+            type: 'invalid_request_error',
+            param: 'messages',
+            code: 'context_length_exceeded'
+          }
+        });
+        return;
+      }
+
       // Check for API key in header or body
-      const apiKeyString = extractApiKey(req);
+      const apiKeyString = extractBearerOrApiKey(req);
       let activeKeyObj = null;
       if (apiKeyString) {
         activeKeyObj = await validateApiKey(apiKeyString);
@@ -575,13 +705,13 @@ export async function createApp() {
       }
 
       // Check Rate Limit
-      const ip = getClientIp(req);
+      const ip = resolveClientIp(req);
       const limitCheck = await checkRateLimit(ip, activeKeyObj);
 
       if (!limitCheck.allowed) {
         res.status(429).json({
           error: {
-            message: activeKeyObj 
+            message: activeKeyObj
               ? `Your API key has hit its limit of ${limitCheck.limit} requests per 24 hours.`
               : `Your anonymous IP has hit its daily limit of ${limitCheck.limit} requests.`,
             type: 'insufficient_quota',
@@ -593,20 +723,24 @@ export async function createApp() {
 
       const { completion, optimized, mode, bypassed, bypassReason, upstreamStream } = await processChatCompletion(req.body);
 
-      // Save to usage log if key is provided
-      if (activeKeyObj) {
-        await addUsageLog({
-          userId: activeKeyObj.userId,
-          apiKey: activeKeyObj.key,
-          endpoint: 'chat-completions',
-          textLength: JSON.stringify(messages).length,
-          lossesDetected: optimized?.cultural_nuances_preserved.length || 0,
-          success: true,
-          ipAddress: ip
-        });
-      }
+      // Save usage log for both authenticated keys and anonymous IP callers
+      await addUsageLog({
+        userId: activeKeyObj ? activeKeyObj.userId : (req.user ? req.user.id : null),
+        apiKey: activeKeyObj ? activeKeyObj.key : 'free',
+        endpoint: 'chat-completions',
+        textLength: JSON.stringify(messages).length,
+        lossesDetected: optimized?.cultural_nuances_preserved.length || 0,
+        tokensSaved: optimized?.token_stats.saved_gpt_tokens || 0,
+        success: true,
+        ipAddress: ip
+      });
 
       res.setHeader('X-LIT-Mode', mode);
+      setProviderHeaders(res, {
+        provider: completion.lit_bridge?.provider || optimized?.provider,
+        model: completion.lit_bridge?.model || optimized?.model,
+        provider_tier: completion.lit_bridge?.provider_tier || optimized?.provider_tier,
+      });
       res.setHeader('X-LIT-Bypassed', String(bypassed));
       if (bypassReason) {
         res.setHeader('X-LIT-Bypass-Reason', bypassReason);
@@ -621,7 +755,7 @@ export async function createApp() {
       }
 
       res.setHeader('X-RateLimit-Limit', limitCheck.limit);
-      res.setHeader('X-RateLimit-Remaining', limitCheck.remaining - 1);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
 
       // Handle streaming requests
       if (stream) {
@@ -629,18 +763,27 @@ export async function createApp() {
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Connection', 'keep-alive');
 
-        // Pipe real SSE stream from OpenAI-compatible upstream directly
+        // Pipe real SSE stream from OpenAI-compatible upstream directly with abort on client disconnect
         if (upstreamStream && upstreamStream.body) {
           const reader = upstreamStream.body.getReader();
+          let clientClosed = false;
+          const onClose = () => {
+            clientClosed = true;
+            reader.cancel().catch(() => {});
+          };
+          req.on('close', onClose);
           try {
-            while (true) {
+            while (!clientClosed && !res.writableEnded) {
               const { done, value } = await reader.read();
-              if (done) break;
+              if (done || clientClosed || res.writableEnded) break;
               res.write(Buffer.from(value));
             }
           } finally {
+            req.off('close', onClose);
             reader.releaseLock();
-            res.end();
+            if (!res.writableEnded) {
+              res.end();
+            }
           }
           return;
         }
@@ -678,7 +821,7 @@ export async function createApp() {
       logger.error({ err: error }, 'Error in /v1/chat/completions');
       res.status(500).json({
         error: {
-          message: error.message || 'Internal server error in chat completions proxy',
+          message: 'Internal server error in chat completions proxy',
           type: 'api_error',
           code: 'internal_error'
         }
@@ -699,11 +842,18 @@ export async function createApp() {
   // 5. POST /api/keys - Generate a new key for the authenticated developer
   app.post('/api/keys', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
+      const currentConfig = getAppConfig();
       const { name, tier } = req.body;
-      const safeName = typeof name === 'string' && name.trim().length > 0 
-        ? name.trim().slice(0, 100) 
+      const safeName = typeof name === 'string' && name.trim().length > 0
+        ? name.trim().slice(0, 100)
         : 'Default Key';
       const keyTier = tier === 'paid' ? 'paid' : 'free';
+      if (keyTier === 'paid' && !currentConfig.auth.allowSelfServePaidKeys) {
+        res.status(403).json({
+          error: 'Self-serve paid API key creation is disabled in production.'
+        });
+        return;
+      }
       const newKey = await generateApiKey(safeName, keyTier, req.user!.id);
       res.status(201).json(newKey);
     } catch (error) {
@@ -735,36 +885,19 @@ export async function createApp() {
   app.get('/api/dashboard/stats', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const userId = req.user!.id;
-      const keys = await getUserKeys(userId);
-      const logs = await getUserLogs(userId);
-
-      const totalRequests = logs.length;
-      const successLogs = logs.filter(l => l.success);
-      const successRate = totalRequests > 0 ? Math.round((successLogs.length / totalRequests) * 100) : 100;
-      
-      const totalLosses = logs.reduce((sum, l) => sum + l.lossesDetected, 0);
-      const lossesAvg = totalRequests > 0 ? parseFloat((totalLosses / totalRequests).toFixed(1)) : 0;
-
-      const enhanceCount = logs.filter(l => l.endpoint === 'enhance').length;
-      const analyzeCount = logs.filter(l => l.endpoint === 'analyze').length;
-      const compareCount = logs.filter(l => l.endpoint === 'compare').length;
-
-      // Sort logs by newest first, take last 15
-      const recentLogs = [...logs]
-        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-        .slice(0, 15);
+      const [keys, summary] = await Promise.all([
+        getUserKeys(userId),
+        getUserStatsSummary(userId),
+      ]);
 
       res.json({
-        totalRequests,
-        successRate,
-        lossesAvg,
-        endpointsUsage: {
-          enhance: enhanceCount,
-          analyze: analyzeCount,
-          compare: compareCount
-        },
+        totalRequests: summary.totalRequests,
+        successRate: summary.successRate,
+        lossesAvg: summary.lossesAvg,
+        tokensSaved: summary.tokensSaved,
+        endpointsUsage: summary.endpointsUsage,
         apiKeys: keys,
-        recentLogs
+        recentLogs: summary.recentLogs,
       });
     } catch (error) {
       logger.error({ err: error }, 'Error fetching stats');
@@ -777,7 +910,7 @@ export async function createApp() {
   // ==========================================
 
   // 1. GET /api/growth/benchmark - Public dataset and LLM ranking
-  app.get('/api/growth/benchmark', (req, res) => {
+  app.get('/api/growth/benchmark', (_req, res) => {
     try {
       const summary = getBenchmarkSummary();
       res.json(summary);
@@ -814,6 +947,24 @@ export async function createApp() {
   });
 
   // ==========================================
+  // JSON 404 FOR UNKNOWN /api/* AND /v1/* BEFORE SPA FALLBACK
+  // ==========================================
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
+  app.use('/v1', (_req, res) => {
+    res.status(404).json({
+      error: {
+        message: 'Unknown v1 endpoint',
+        type: 'invalid_request_error',
+        code: 'not_found',
+      }
+    });
+  });
+
+  // ==========================================
   // VITE / STATIC SERVING
   // ==========================================
 
@@ -829,7 +980,7 @@ export async function createApp() {
   } else if (process.env.NODE_ENV === 'production') {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
@@ -838,8 +989,9 @@ export async function createApp() {
 }
 
 async function startServer() {
+  const config = getAppConfig();
   const app = await createApp();
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = config.port;
   const server = app.listen(PORT, '0.0.0.0', () => {
     logger.info(`LostInTranslation API listening at http://0.0.0.0:${PORT}`);
   });

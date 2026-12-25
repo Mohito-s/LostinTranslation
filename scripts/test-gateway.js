@@ -1,5 +1,7 @@
 // scripts/test-gateway.js
 const customArg = process.argv.slice(2).join(' ').trim();
+const baseUrl = (process.env.LIT_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const apiKey = process.env.LIT_API_KEY || 'ltk_demokey12345';
 
 const testPrompts = customArg
   ? [customArg]
@@ -10,19 +12,19 @@ const testPrompts = customArg
     ];
 
 async function run() {
-  console.log('\n🚀 LostInTranslation AI Gateway (http://localhost:3000/v1/chat/completions)\n');
+  console.log(`\n🚀 LostInTranslation AI Gateway (${baseUrl}/v1/chat/completions)\n`);
 
   for (const prompt of testPrompts) {
     console.log('='.repeat(70));
     console.log('🇷🇺 ВХОДЯЩИЙ ПРОМПТ:\n  "' + prompt + '"');
-    
+
     const startTime = Date.now();
     try {
-      const res = await fetch('http://localhost:3000/v1/chat/completions', {
+      const res = await fetch(`${baseUrl}/v1/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ltk_demokey12345'
+          'Authorization': `Bearer ${apiKey}`
         },
         body: JSON.stringify({
           model: 'gpt-4o',
@@ -37,8 +39,10 @@ async function run() {
 
       if (data.lit_bridge) {
         console.log('\n🌉 LIT BRIDGE (Оптимизация смыслов и токенов):');
-        console.log('  🇬🇧 Сжатый английский промпт: ' + data.lit_bridge.optimized_prompt.replace('\n', ' '));
-        console.log('  📉 Сэкономлено токенов:        ' + data.lit_bridge.tokens_saved + ' (' + data.lit_bridge.saved_percent + '%)');
+        if (data.lit_bridge.optimized_prompt) {
+          console.log('  🇬🇧 Сжатый английский промпт: ' + data.lit_bridge.optimized_prompt.replace(/\n/g, ' '));
+        }
+        console.log('  📉 Сэкономлено токенов:        ' + (data.lit_bridge.tokens_saved ?? 0) + ' (' + (data.lit_bridge.saved_percent ?? 0) + '%)');
         if (data.lit_bridge.cultural_nuances && data.lit_bridge.cultural_nuances.length > 0) {
           console.log('  🎭 Сохранённые нюансы:         ' + data.lit_bridge.cultural_nuances.join('; '));
         }

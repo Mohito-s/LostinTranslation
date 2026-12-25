@@ -44,13 +44,12 @@ interface DashboardStats {
   totalRequests: number;
   successRate: number;
   lossesAvg: number;
-  endpointsUsage: {
-    enhance: number;
-    analyze: number;
-  };
+  tokensSaved?: number;
+  endpointsUsage: Record<string, number>;
   apiKeys: {
     id: string;
     key: string;
+    maskedKey?: string;
     name: string;
     status: 'active' | 'revoked';
     createdAt: string;
@@ -60,10 +59,11 @@ interface DashboardStats {
   recentLogs: {
     id: string;
     apiKey: string;
-    endpoint: 'analyze' | 'enhance';
+    endpoint: string;
     timestamp: string;
     textLength: number;
     lossesDetected: number;
+    tokensSaved?: number;
     success: boolean;
     ipAddress?: string;
   }[];
@@ -433,9 +433,10 @@ export default function App() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
-  const [newKeyTier, setNewKeyTier] = useState<'free' | 'paid'>('paid');
+  const [newKeyTier, setNewKeyTier] = useState<'free' | 'paid'>('free');
   const [keyGenerationLoading, setKeyGenerationLoading] = useState(false);
   const [generatedKeyResult, setGeneratedKeyResult] = useState<string | null>(null);
+  const [keyGenerationError, setKeyGenerationError] = useState<string | null>(null);
   const [revokingKey, setRevokingKey] = useState<string | null>(null);
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [lang, setLang] = useState<'ru' | 'en'>('ru');
@@ -580,23 +581,27 @@ export default function App() {
     e.preventDefault();
     if (!sessionToken) return;
     setKeyGenerationLoading(true);
+    setKeyGenerationError(null);
     try {
       const res = await fetch('/api/keys', {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${sessionToken}`
         },
         body: JSON.stringify({ name: newKeyName, tier: newKeyTier })
       });
+      const data = await res.json();
       if (res.ok) {
-        const newKey = await res.json();
-        setGeneratedKeyResult(newKey.key);
+        setGeneratedKeyResult(data.key);
         setNewKeyName("");
         fetchStats(); // refresh keys list
+      } else {
+        setKeyGenerationError(data.error || 'Failed to generate API key');
       }
     } catch (err) {
       console.error(err);
+      setKeyGenerationError('Network error while generating API key');
     } finally {
       setKeyGenerationLoading(false);
     }
@@ -742,7 +747,7 @@ export default function App() {
           <span className="text-white/20 hidden sm:inline">•</span>
           <span className="text-slate-400 hidden sm:inline">AI Cultural Linguistic Middleware</span>
           <span className="text-white/20 hidden md:inline">•</span>
-          <span className="hidden md:inline text-sky-300 font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-sky-400/10 border border-sky-400/20 font-medium">v2.0 PROD</span>
+          <span className="hidden md:inline text-sky-300 font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-sky-400/10 border border-sky-400/20 font-medium">v1.0.0</span>
         </div>
         <div className="text-slate-400 text-xs hidden lg:block">
           Semantic Precision Gateway & Token Saver for LLMs
@@ -1060,10 +1065,13 @@ export default function App() {
                 <div className="mt-6 flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2 rounded-full bg-black/60 border border-white/15 text-[11px] sm:text-xs font-mono text-slate-200 shadow-xl backdrop-blur-2xl w-full max-w-xs sm:max-w-xl mx-auto overflow-hidden">
                   <span className="text-sky-400 font-semibold shrink-0">terminal</span>
                   <span className="text-slate-500 shrink-0">$</span>
-                  <span className="text-slate-200 truncate font-mono">curl -X POST https://lostintranslation.dev/api/analyze</span>
+                  <span className="text-slate-200 truncate font-mono">
+                    curl -X POST {typeof window !== 'undefined' ? window.location.origin : 'https://lostintranslation.dev'}/api/analyze
+                  </span>
                   <button 
                     onClick={() => {
-                      navigator.clipboard.writeText("curl -X POST https://lostintranslation.dev/api/analyze -H 'Content-Type: application/json' -d '{\"text\":\"行けたら行く\"}'");
+                      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://lostintranslation.dev';
+                      navigator.clipboard.writeText(`curl -X POST ${origin}/api/analyze -H 'Content-Type: application/json' -d '{"text":"行けたら行く"}'`);
                       setCopiedCurl(true);
                       setTimeout(() => setCopiedCurl(false), 2000);
                     }}
@@ -1490,6 +1498,13 @@ export default function App() {
                       )}
                       {lang === 'ru' ? "Сгенерировать токен" : "Generate Token"}
                     </button>
+
+                    {keyGenerationError && (
+                      <div className="p-3 bg-rose-500/15 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center gap-2 font-sans">
+                        <AlertTriangle size={14} className="shrink-0" />
+                        <span>{keyGenerationError}</span>
+                      </div>
+                    )}
                   </form>
 
                   {/* Display generated key modal/alert right here immediately */}
@@ -1567,7 +1582,7 @@ export default function App() {
                               </td>
                               <td className="py-3.5 font-mono text-[11px] text-slate-400">
                                 <div className="flex items-center gap-1.5 bg-black/40 px-2 py-1 rounded-lg border border-white/10 w-fit">
-                                  <span className="text-amber-300">{k.key.substring(0, 10)}...{k.key.substring(k.key.length - 4)}</span>
+                                  <span className="text-amber-300">{k.maskedKey || `${k.key.substring(0, 10)}...${k.key.substring(k.key.length - 4)}`}</span>
                                   <button
                                     id={`btn-copy-key-${k.id}`}
                                     onClick={() => handleCopyKey(k.key, k.id)}
@@ -1653,7 +1668,7 @@ export default function App() {
                                   ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
                                   : 'bg-white/[0.05] text-slate-300 border border-white/10'
                               }`}>
-                                POST /api/{log.endpoint}
+                                {log.endpoint === 'chat-completions' ? 'POST /v1/chat/completions' : `POST /api/${log.endpoint}`}
                               </span>
                             </td>
                             <td className="py-3 font-mono text-[10px] text-slate-400">

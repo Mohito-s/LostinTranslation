@@ -9,6 +9,16 @@
 (function () {
   'use strict';
 
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function initLitWidget() {
     const containers = document.querySelectorAll('#lit-widget, [data-lit-widget]');
     if (!containers.length) return;
@@ -221,16 +231,16 @@
           }
 
           const data = await res.json();
-          let html = `<div><strong>Literal translation:</strong> ${data.literal_translation || 'N/A'}</div>`;
+          let html = `<div><strong>Literal translation:</strong> ${escapeHtml(data.literal_translation || 'N/A')}</div>`;
 
           if (data.items && data.items.length > 0) {
-            html += `<div style="margin-top: 8px; font-weight: 600;">Detected Nuances (${data.items.length}):</div>`;
+            html += `<div style="margin-top: 8px; font-weight: 600;">Detected Nuances (${Number(data.items.length)}):</div>`;
             data.items.forEach((item) => {
               html += `
                 <div class="lit-item">
-                  <div class="lit-item-title">${item.fragment || 'Nuance'} — ${item.short || ''}</div>
-                  <div class="lit-item-desc">${item.explanation || ''}</div>
-                  ${item.alternative ? `<div style="margin-top: 4px; font-size: 12px; color: #84cc16;"><strong>Alternative:</strong> ${item.alternative}</div>` : ''}
+                  <div class="lit-item-title">${escapeHtml(item.fragment || 'Nuance')} — ${escapeHtml(item.short || '')}</div>
+                  <div class="lit-item-desc">${escapeHtml(item.explanation || '')}</div>
+                  ${item.alternative ? `<div style="margin-top: 4px; font-size: 12px; color: #84cc16;"><strong>Alternative:</strong> ${escapeHtml(item.alternative)}</div>` : ''}
                 </div>
               `;
             });
@@ -240,7 +250,7 @@
 
           resultDiv.innerHTML = html;
         } catch (err) {
-          resultDiv.innerHTML = `<div style="color: #ef4444;">Error: ${err.message}</div>`;
+          resultDiv.innerHTML = `<div style="color: #ef4444;">Error: ${escapeHtml(err && err.message ? err.message : 'Unknown error')}</div>`;
         } finally {
           btn.disabled = false;
           btn.textContent = 'Analyze';

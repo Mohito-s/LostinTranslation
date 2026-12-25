@@ -5,8 +5,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { analyzeText, compareTranslation } from './lib/analyze';
-import { enhancePrompt } from './lib/enhance';
-import { getGeminiModel, hasLiveGeminiKey } from './lib/geminiClient';
+import { enhancePrompt, optimizePrompt } from './lib/enhance';
+import { getCulturalPatterns, getSupportedPatternLanguages } from './lib/patterns';
+import { getActiveRouteSignature, hasLiveLlmProvider } from './lib/providerRouter';
 
 export function createLitMcpServer(): McpServer {
   const server = new McpServer({
@@ -69,6 +70,55 @@ export function createLitMcpServer(): McpServer {
     }
   );
 
+  server.registerTool(
+    'lit_optimize_prompt',
+    {
+      title: 'Optimize Prompt & Save Tokens',
+      description: 'Compress a Russian or high-context prompt into high-density English while preserving cultural nuances and saving tokens.',
+      inputSchema: {
+        prompt: z.string().min(1).describe('Original prompt text to optimize.'),
+        target_language: z.string().optional().default('Russian').describe('Target reply language directive (default: Russian).'),
+      },
+    },
+    async ({ prompt, target_language }) => {
+      const result = await optimizePrompt(prompt, target_language || 'Russian');
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      };
+    }
+  );
+
+  server.registerTool(
+    'lit_get_cultural_patterns',
+    {
+      title: 'Get Open Cultural Patterns Catalog',
+      description: 'Retrieve curated cultural nuance patterns from the open LostInTranslation dataset, optionally filtered by language or category.',
+      inputSchema: {
+        language: z.string().optional().describe('Filter by ISO language code (e.g. ru, ja, de, es, fr, en).'),
+        category: z.string().optional().describe('Filter by pattern category (e.g. polite-refusal, modal-particle, understatement).'),
+      },
+    },
+    async ({ language, category }) => {
+      const patterns = getCulturalPatterns({ language, category });
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify(
+              {
+                total: patterns.length,
+                languages: getSupportedPatternLanguages(),
+                patterns,
+              },
+              null,
+              2
+            ),
+          },
+        ],
+      };
+    }
+  );
+
   return server;
 }
 
@@ -77,7 +127,7 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error(
-    `[LostInTranslation MCP] Ready (mode=${hasLiveGeminiKey() ? 'live' : 'mock'}, model=${getGeminiModel()})`
+    `[LostInTranslation MCP] Ready (mode=${hasLiveLlmProvider() ? 'live' : 'mock'}, route=${getActiveRouteSignature()})`
   );
 }
 

@@ -60,6 +60,8 @@ export default function SupportModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+
   const t = {
     ru: {
       title: "Поддержка разработчиков & Диагностика",
@@ -78,7 +80,7 @@ export default function SupportModal({
       telegramDesc: "Оперативная связь с автором и разработчиками middleware",
       faqTitle: "Быстрые ответы разработчикам",
       q1: "Как протестировать API прямо сейчас с сервера?",
-      a1: "Выполните в терминале curl.exe http://localhost:3000/api/health или перейдите в раздел Документация API для интерактивного тестирования.",
+      a1: `Выполните в терминале curl ${origin}/api/health или перейдите в раздел Документация API для интерактивного тестирования.`,
       q2: "Где взять токен для боевых вызовов /api/enhance?",
       a2: "Откройте вкладку «Кабинет API» и сгенерируйте бесплатный Sandbox-ключ на 50 запросов в день за 2 секунды.",
       closeBtn: "Закрыть окно",
@@ -102,7 +104,7 @@ export default function SupportModal({
       telegramDesc: "Direct chat with maintainers and integration discussions",
       faqTitle: "Quick Developer FAQ",
       q1: "How to test the API locally right now?",
-      a1: "Run curl http://localhost:3000/api/health in your shell or use the interactive runner in the API Documentation tab.",
+      a1: `Run curl ${origin}/api/health in your shell or use the interactive runner in the API Documentation tab.`,
       q2: "How to get an API key for /api/enhance?",
       a2: "Navigate to the «API Keys» tab and generate a free Sandbox key (50 req/day) instantly.",
       closeBtn: "Close Window",
