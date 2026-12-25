@@ -27,10 +27,14 @@ export default defineConfig(() => {
         workbox: {
           runtimeCaching: [
             {
-              urlPattern: ({url}) => url.pathname.startsWith('/api/'),
+              urlPattern: ({url, request}) =>
+                request.method === 'GET' &&
+                (url.pathname === '/api/patterns' ||
+                  url.pathname === '/api/health' ||
+                  url.pathname.startsWith('/api/growth/')),
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'api-cache',
+                cacheName: 'public-api-cache',
                 expiration: {maxEntries: 50, maxAgeSeconds: 3600},
               },
             },

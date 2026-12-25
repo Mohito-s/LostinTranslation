@@ -1,7 +1,9 @@
 import crypto from 'crypto';
-import logger from './logger';
+import { getAppConfig } from './config';
 import { countTokens, optimizePrompt, OptimizePromptResponse } from './enhance';
-import { ExecutionMode, getGeminiClient, getGeminiModel } from './geminiClient';
+import { ExecutionMode } from './geminiClient';
+import logger from './logger';
+import { dispatchTranslationLlmDetailed, ProviderTier } from './providerRouter';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -20,9 +22,12 @@ export interface ChatCompletionRequest {
   tools?: any[];
   tool_choice?: any;
   response_format?: Record<string, any>;
+  target_output_language?: string;
+  targetOutputLanguage?: string;
+  reply_language?: string;
 }
 
-export type UpstreamEngine = 'openai-compatible' | 'gemini' | 'mock';
+export type UpstreamEngine = 'openai-compatible' | 'gemini' | 'router' | 'mock';
 
 export interface LitBridgeMetadata {
   mode: ExecutionMode;
@@ -37,6 +42,9 @@ export interface LitBridgeMetadata {
   net_tokens_saved: number;
   cache_hit: boolean;
   cultural_nuances: string[];
+  provider?: string;
+  model?: string;
+  provider_tier?: ProviderTier;
 }
 
 export interface ChatCompletionResponse {
@@ -84,7 +92,7 @@ export function hasUpstreamConfig(): boolean {
 
 export function shouldOptimizeMessage(text: string): { optimize: boolean; reason?: string } {
   const trimmed = text.trim();
-  const minChars = Number(process.env.LIT_MIN_OPTIMIZE_CHARS || 80);
+  const minChars = getAppConfig().minOptimizeChars;
 
   if (trimmed.length < minChars) {
     return { optimize: false, reason: 'below_min_length' };
@@ -115,6 +123,25 @@ export function shouldOptimizeMessage(text: string): { optimize: boolean; reason
   return { optimize: true };
 }
 
+function resolveReplyLanguage(reqBody: ChatCompletionRequest, messages: ChatMessage[], fallbackLang: string): string {
+  const explicit =
+    reqBody.target_output_language?.trim() ||
+    reqBody.targetOutputLanguage?.trim() ||
+    reqBody.reply_language?.trim();
+  if (explicit) return explicit;
+
+  for (const msg of messages) {
+    if (msg.role === 'system' && typeof msg.content === 'string') {
+      const match = msg.content.match(/(?:reply|respond|answer)\s+in\s+([A-Za-z][A-Za-z\s-]{1,30})/i);
+      if (match?.[1]) {
+        return match[1].trim();
+      }
+    }
+  }
+
+  return fallbackLang;
+}
+
 function getMockCompletionResponse(promptText: string): string {
   const norm = promptText.toLowerCase();
   if (norm.includes('отказ') || norm.includes('отказать') || norm.includes('decline')) {
@@ -133,8 +160,23 @@ function buildBridgeMetadata(
   mode: ExecutionMode,
   upstream: UpstreamEngine,
   optimized: OptimizePromptResponse | null,
-  bypassReason?: string
+  bypassReason?: string,
+  routerInfo?: { provider?: string; model?: string; tier?: ProviderTier }
 ): LitBridgeMetadata {
+  const providerMeta = routerInfo?.provider
+    ? {
+        provider: routerInfo.provider,
+        model: routerInfo.model,
+        provider_tier: routerInfo.tier,
+      }
+    : optimized?.provider
+      ? {
+          provider: optimized.provider,
+          model: optimized.model,
+          provider_tier: optimized.provider_tier,
+        }
+      : {};
+
   if (optimized) {
     return {
       mode,
@@ -148,6 +190,7 @@ function buildBridgeMetadata(
       net_tokens_saved: optimized.token_stats.net_gpt_tokens_saved,
       cache_hit: optimized.cache_hit,
       cultural_nuances: optimized.cultural_nuances_preserved,
+      ...providerMeta,
     };
   }
   return {
@@ -161,6 +204,7 @@ function buildBridgeMetadata(
     net_tokens_saved: 0,
     cache_hit: false,
     cultural_nuances: [],
+    ...providerMeta,
   };
 }
 
@@ -178,10 +222,13 @@ export async function processChatCompletion(
     throw new Error('Messages array is required and must not be empty');
   }
 
-  const model = reqBody.model || 'gpt-4o';
+  const config = getAppConfig();
+  const model = reqBody.model || config.defaultProxyModel;
   const messagesClone = reqBody.messages.map(m => ({ ...m }));
+  const replyLanguage = resolveReplyLanguage(reqBody, messagesClone, config.defaultProxyReplyLanguage);
 
   // Find the last user message and decide whether to optimize or bypass
+  // Internal prompt optimization strictly enforces non-Chinese modelPolicy via enhance -> providerRouter
   let optimized: OptimizePromptResponse | null = null;
   let bypassed = false;
   let bypassReason: string | undefined;
@@ -191,7 +238,7 @@ export async function processChatCompletion(
     const rawUserText = messagesClone[lastUserIndex].content as string;
     const check = shouldOptimizeMessage(rawUserText);
     if (check.optimize) {
-      optimized = await optimizePrompt(rawUserText, 'Russian');
+      optimized = await optimizePrompt(rawUserText, replyLanguage);
       messagesClone[lastUserIndex].content = optimized.full_optimized_prompt;
     } else {
       bypassed = true;
@@ -202,7 +249,8 @@ export async function processChatCompletion(
     bypassReason = 'no_user_string_message';
   }
 
-  // 1. If OpenAI-compatible upstream (OpenAI / OpenRouter / Ollama / Groq) is configured
+  // 1. Downstream OpenAI-compatible upstream (OpenAI / OpenRouter / Ollama / user-supplied endpoint)
+  // NOTE: Intentionally does NOT block caller-requested reqBody.model (supports user local models & R5 external clients).
   const upstreamConfig = getUpstreamConfig();
   if (upstreamConfig) {
     try {
@@ -228,6 +276,7 @@ export async function processChatCompletion(
         method: 'POST',
         headers,
         body: JSON.stringify(upstreamPayload),
+        signal: AbortSignal.timeout(config.llmTimeoutMs),
       });
 
       if (upstreamRes.ok) {
@@ -261,48 +310,54 @@ export async function processChatCompletion(
           bypassReason,
         };
       }
-      logger.warn({ status: upstreamRes.status, baseUrl: upstreamConfig.baseUrl }, 'Upstream returned non-OK status, falling back');
+      logger.warn(
+        { status: upstreamRes.status, baseUrl: upstreamConfig.baseUrl },
+        'Upstream returned non-OK status, falling back'
+      );
     } catch (err) {
       logger.error({ err, baseUrl: upstreamConfig.baseUrl }, 'Error forwarding to upstream in chatProxy, falling back');
     }
   }
 
-  // 2. If GEMINI_API_KEY is configured, use Gemini to fulfill completion
+  // 2. Internal fallback via non-Chinese providerRouter (Gemini / Groq / Mistral / OpenRouter / etc.)
   let replyContent = '';
   let executionMode: ExecutionMode = 'mock';
   let upstreamEngine: UpstreamEngine = 'mock';
+  let routerInfo: { provider?: string; model?: string; tier?: ProviderTier } | undefined;
 
   const lastUserContent =
     lastUserIndex !== -1 && typeof messagesClone[lastUserIndex].content === 'string'
       ? (messagesClone[lastUserIndex].content as string)
       : '';
 
-  const gemini = getGeminiClient();
-  if (gemini) {
-    try {
-      const contents = messagesClone
-        .map(m => `${m.role.toUpperCase()}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
-        .join('\n\n');
-      const genRes = await gemini.models.generateContent({
-        model: getGeminiModel(),
-        contents,
-        config: {
-          systemInstruction: 'You are an OpenAI-compatible completion engine. Respond directly with the assistant reply.',
-        },
-      });
-      if (genRes.text) {
-        replyContent = genRes.text;
-        executionMode = 'live';
-        upstreamEngine = 'gemini';
-      } else {
-        replyContent = getMockCompletionResponse(lastUserContent);
-      }
-    } catch (err) {
-      logger.error({ err }, 'Error calling Gemini in chatProxy, using deterministic fallback');
+  try {
+    const contents = messagesClone
+      .map(m => `${m.role.toUpperCase()}: ${typeof m.content === 'string' ? m.content : JSON.stringify(m.content)}`)
+      .join('\n\n');
+
+    const outcome = await dispatchTranslationLlmDetailed<string>({
+      task: 'chat',
+      systemInstruction:
+        'You are an OpenAI-compatible completion engine. Respond directly with the assistant reply.',
+      userContent: contents,
+      expectJson: false,
+      timeoutMs: config.llmTimeoutMs,
+    });
+
+    if (outcome.result && typeof outcome.result.data === 'string' && outcome.result.data.trim()) {
+      replyContent = outcome.result.data;
+      executionMode = 'live';
+      upstreamEngine = outcome.result.provider === 'gemini' ? 'gemini' : 'router';
+      routerInfo = {
+        provider: outcome.result.provider,
+        model: outcome.result.model,
+        tier: outcome.result.tier,
+      };
+    } else {
       replyContent = getMockCompletionResponse(lastUserContent);
     }
-  } else {
-    // 3. Deterministic high-quality mock response
+  } catch (err) {
+    logger.error({ err }, 'Error calling providerRouter in chatProxy, using deterministic fallback');
     replyContent = getMockCompletionResponse(lastUserContent);
   }
 
@@ -333,7 +388,7 @@ export async function processChatCompletion(
       completion_tokens: completionTokens,
       total_tokens: promptTokens + completionTokens,
     },
-    lit_bridge: buildBridgeMetadata(executionMode, upstreamEngine, optimized, bypassReason),
+    lit_bridge: buildBridgeMetadata(executionMode, upstreamEngine, optimized, bypassReason, routerInfo),
   };
 
   return {

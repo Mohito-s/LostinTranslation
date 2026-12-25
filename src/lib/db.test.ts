@@ -15,12 +15,16 @@ beforeEach(async () => {
   delete process.env.DATABASE_URL;
   delete process.env.POSTGRES_URL;
   delete process.env.SEED_DEMO_KEYS;
+  delete process.env.LOCAL_DB_MAX_LOGS;
+  delete process.env.DB_ALLOW_LOCAL_FALLBACK;
+  process.env.NODE_ENV = 'test';
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lit-db-'));
   process.chdir(tempDir);
   db = await import('./db');
 });
 
 afterEach(() => {
+  vi.doUnmock('pg');
   process.chdir(originalCwd);
   fs.rmSync(tempDir, { recursive: true, force: true });
 });
@@ -117,5 +121,150 @@ describe('local file database', () => {
     expect(await db.validateApiKey(null as unknown as string)).toBeNull();
     expect(await db.validateApiKey(12345 as unknown as string)).toBeNull();
     expect(await db.validateApiKey('a'.repeat(200))).toBeNull();
+  });
+
+  it('adds additive maskedKey field while preserving raw key', async () => {
+    const user = await db.createUser('mask@example.com', 'hash');
+    const created = await db.generateApiKey('Masked Key', 'free', user.id);
+    expect(created.key).toMatch(/^ltk_[0-9a-f]{24}$/);
+    expect(created.maskedKey).toBe(`${created.key.slice(0, 8)}...${created.key.slice(-4)}`);
+
+    const list = await db.getUserKeys(user.id);
+    expect(list[0].key).toBe(created.key);
+    expect(list[0].maskedKey).toBe(created.maskedKey);
+  });
+
+  it('generates monotonic user IDs even after user deletion', async () => {
+    const u1 = await db.createUser('u1@example.com', 'hash');
+    const u2 = await db.createUser('u2@example.com', 'hash');
+    expect(u1.id).toBe(1);
+    expect(u2.id).toBe(2);
+
+    // Simulate deleting u1 from local_db.json
+    const dbPath = path.join(tempDir, 'local_db.json');
+    const raw = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
+    raw.users = raw.users.filter((u: any) => u.id !== 1);
+    fs.writeFileSync(dbPath, JSON.stringify(raw, null, 2), 'utf-8');
+
+    const u3 = await db.createUser('u3@example.com', 'hash');
+    expect(u3.id).toBe(3);
+  });
+
+  it('caps local usageLogs according to LOCAL_DB_MAX_LOGS', async () => {
+    process.env.LOCAL_DB_MAX_LOGS = '12';
+    const user = await db.createUser('cap@example.com', 'hash');
+
+    for (let i = 0; i < 20; i++) {
+      await db.addUsageLog({
+        userId: user.id,
+        apiKey: 'free',
+        endpoint: 'analyze',
+        textLength: i + 1,
+        lossesDetected: 1,
+        success: true,
+        ipAddress: '127.0.0.1',
+      });
+    }
+
+    const all = await db.getDb();
+    expect(all.usageLogs).toHaveLength(12);
+    expect(all.usageLogs[0].textLength).toBe(9);
+    expect(all.usageLogs[11].textLength).toBe(20);
+  });
+
+  it('computes getUserStatsSummary across all endpoints without 50-log truncation', async () => {
+    const user = await db.createUser('stats@example.com', 'hash');
+    const key = await db.generateApiKey('Stats Key', 'free', user.id);
+
+    for (let i = 0; i < 55; i++) {
+      await db.addUsageLog({
+        userId: user.id,
+        apiKey: key.key,
+        endpoint: i % 2 === 0 ? 'optimize-prompt' : 'chat-completions',
+        textLength: 20,
+        lossesDetected: 2,
+        tokensSaved: 10,
+        success: i !== 0,
+        ipAddress: '10.0.0.2',
+      });
+    }
+    await db.addUsageLog({
+      userId: user.id,
+      apiKey: key.key,
+      endpoint: 'alice',
+      textLength: 15,
+      lossesDetected: 1,
+      success: true,
+      ipAddress: '10.0.0.2',
+    });
+
+    const summary = await db.getUserStatsSummary(user.id);
+    expect(summary.totalRequests).toBe(56);
+    expect(summary.endpointsUsage['optimize-prompt']).toBe(28);
+    expect(summary.endpointsUsage['chat-completions']).toBe(27);
+    expect(summary.endpointsUsage.alice).toBe(1);
+    expect(summary.tokensSaved).toBe(550);
+    expect(summary.recentLogs).toHaveLength(15);
+  });
+});
+
+describe('postgres mode guarantees', () => {
+  it('inserts ip_address in Postgres addUsageLog and prevents silent local fallback in production', async () => {
+    vi.resetModules();
+    const queries: Array<{ sql: string; params?: any[] }> = [];
+    let failConnect = false;
+
+    vi.doMock('pg', () => {
+      class MockPool {
+        on() {}
+        async connect() {
+          if (failConnect) {
+            throw new Error('pg connection refused');
+          }
+          return {
+            async query(sql: string, params?: any[]) {
+              queries.push({ sql, params });
+              return { rows: [] };
+            },
+            release() {},
+          };
+        }
+        async query(sql: string, params?: any[]) {
+          queries.push({ sql, params });
+          return { rows: [] };
+        }
+        async end() {}
+      }
+      return { default: { Pool: MockPool } };
+    });
+
+    process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/lit';
+    process.env.NODE_ENV = 'production';
+    delete process.env.DB_ALLOW_LOCAL_FALLBACK;
+
+    const pgDb = await import('./db');
+    await pgDb.addUsageLog({
+      userId: 7,
+      apiKey: 'free',
+      endpoint: 'optimize-prompt',
+      textLength: 42,
+      lossesDetected: 1,
+      tokensSaved: 12,
+      success: true,
+      ipAddress: '203.0.113.5',
+    });
+
+    const insertLogQuery = queries.find(q => q.sql.includes('INSERT INTO usage_logs'));
+    expect(insertLogQuery).toBeDefined();
+    expect(insertLogQuery!.sql).toContain('ip_address');
+    expect(insertLogQuery!.params).toContain('203.0.113.5');
+    await pgDb.closeDb();
+
+    // Now simulate Postgres failure during bootstrap in production without DB_ALLOW_LOCAL_FALLBACK
+    vi.resetModules();
+    failConnect = true;
+    const failingPgDb = await import('./db');
+    await expect(failingPgDb.getDb()).rejects.toThrow('pg connection refused');
+    await failingPgDb.closeDb();
   });
 });

@@ -2,18 +2,33 @@ openapi: 3.0.0
 info:
   title: LostInTranslation API
   version: 1.0.0
-  description: Cultural QA and linguistic middleware API (live Gemini 2.5 Flash or deterministic mock mode; every AI response includes X-LIT-Mode header and mode field).
+  description: >
+    Cultural QA, prompt token optimizer, non-Chinese multi-provider translation router,
+    and MultiSymbiosis AI gateway (Claude MCP, Google Gemini, ChatGPT Actions, Grok xAI, Yandex Alice, DeepSeek Middleware).
+    Every AI response includes X-LIT-Mode (live|mock) and provider metadata headers.
 servers:
-  - url: /api
+  - url: /
+    description: Current LostInTranslation server root
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
 paths:
-  /health:
+  /api/health:
     get:
-      summary: Service health, active LLM mode (live/mock), Gemini model, and upstream status
+      operationId: getHealth
+      summary: Service health, active LLM mode (live/mock), multi-provider router summary, and upstream status
       responses:
         '200':
           description: Health status
-  /patterns:
+  /api/patterns:
     get:
+      operationId: listCulturalPatterns
       summary: Open cultural patterns catalog (filterable by ?lang and ?category)
       parameters:
         - name: lang
@@ -27,9 +42,102 @@ paths:
       responses:
         '200':
           description: List of cultural patterns and supported languages
-  /analyze:
+  /api/auth/register:
     post:
+      operationId: registerUser
+      summary: Register a new developer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 6
+              required:
+                - email
+                - password
+      responses:
+        '201':
+          description: User created
+        '400':
+          description: Invalid email or password
+        '409':
+          description: User already exists
+        '429':
+          description: Auth rate limit exceeded
+  /api/auth/login:
+    post:
+      operationId: loginUser
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: Session token and user info
+        '401':
+          description: Invalid credentials
+        '429':
+          description: Auth rate limit exceeded
+  /api/auth/oauth:
+    post:
+      operationId: oauthDemoLogin
+      summary: Developer OAuth simulation login (disabled in production unless ALLOW_DEMO_OAUTH=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider:
+                  type: string
+                  enum: [github, google, yandex, telegram]
+                email:
+                  type: string
+              required:
+                - provider
+      responses:
+        '200':
+          description: OAuth session token
+        '403':
+          description: Disabled in production
+  /api/auth/me:
+    get:
+      operationId: getAuthMe
+      summary: Get currently authenticated developer profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user
+        '401':
+          description: Unauthorized
+  /api/analyze:
+    post:
+      operationId: analyzeCulturalNuances
       summary: Analyze text for cultural meaning loss
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+        - {}
       requestBody:
         required: true
         content:
@@ -46,19 +154,20 @@ paths:
       responses:
         '200':
           description: Analysis result (includes mode live|mock and X-LIT-Mode response header)
-          content:
-            application/json:
-              schema:
-                type: object
         '400':
-          description: Bad request
+          description: Bad request or text exceeds max length
         '401':
           description: Unauthorized
         '429':
           description: Rate limit exceeded
-  /compare:
+  /api/compare:
     post:
-      summary: Compare source and translated texts
+      operationId: compareTranslationQuality
+      summary: Compare source and translated texts for cultural faithfulness (0-100)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+        - {}
       requestBody:
         required: true
         content:
@@ -80,9 +189,17 @@ paths:
           description: Comparison result
         '400':
           description: Bad request
-  /enhance:
+        '401':
+          description: Unauthorized
+        '429':
+          description: Rate limit exceeded
+  /api/enhance:
     post:
-      summary: Enrich prompt with cultural context
+      operationId: enhancePromptContext
+      summary: Enrich developer prompt with [Cultural context] block (API key required)
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
       requestBody:
         required: true
         content:
@@ -100,13 +217,22 @@ paths:
       responses:
         '200':
           description: Enhancement result
-        '403':
-          description: Forbidden (API key required)
+        '400':
+          description: Bad request
         '401':
           description: Unauthorized
-  /optimize-prompt:
+        '403':
+          description: Forbidden (API key required)
+        '429':
+          description: Rate limit exceeded
+  /api/optimize-prompt:
     post:
-      summary: Token Saver - Translate prompt to high-density English preserving cultural nuance
+      operationId: optimizePromptTokens
+      summary: Token Saver - Compress prompt to high-density English preserving cultural nuance
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+        - {}
       requestBody:
         required: true
         content:
@@ -129,8 +255,9 @@ paths:
           description: Rate limit exceeded
   /v1/chat/completions:
     post:
+      operationId: createChatCompletion
       summary: OpenAI Drop-in Proxy with Semantic & Token Optimization
-      description: Drop-in replacement for OpenAI API. Intercepts user prompt, optimizes Russian Cyrillic into high-density English, and returns response in Russian.
+      description: Drop-in replacement for OpenAI API. Intercepts user prompt, optimizes non-Latin prompts into high-density English, and returns response in requested language.
       security:
         - BearerAuth: []
         - ApiKeyAuth: []
@@ -152,7 +279,7 @@ paths:
                     properties:
                       role:
                         type: string
-                        enum: [system, user, assistant]
+                        enum: [system, user, assistant, tool]
                       content:
                         type: string
                     required:
@@ -173,3 +300,258 @@ paths:
           description: Bad request
         '429':
           description: Rate limit exceeded
+  /v1/models:
+    get:
+      operationId: listOpenAiModels
+      summary: OpenAI-compatible list of available gateway and router models
+      responses:
+        '200':
+          description: List of available models
+  /api/keys:
+    get:
+      operationId: listUserApiKeys
+      summary: List API keys owned by the authenticated developer
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Array of API keys
+    post:
+      operationId: createUserApiKey
+      summary: Generate a new API key (paid tier blocked in production unless ALLOW_SELF_SERVE_PAID_KEYS=true)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                tier:
+                  type: string
+                  enum: [free, paid]
+      responses:
+        '201':
+          description: Created API key
+        '403':
+          description: Self-serve paid keys disabled
+  /api/keys/revoke:
+    post:
+      operationId: revokeUserApiKey
+      summary: Revoke an API key owned by the authenticated developer
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+              required:
+                - key
+      responses:
+        '200':
+          description: Key revoked
+        '404':
+          description: Key not found
+  /api/dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      summary: Aggregated usage statistics, API keys, and recent logs for authenticated developer
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dashboard stats summary
+  /api/growth/benchmark:
+    get:
+      operationId: getGrowthBenchmark
+      summary: Public cultural nuance benchmark summary and model rankings
+      responses:
+        '200':
+          description: Benchmark cases and rankings
+  /api/growth/draft:
+    get:
+      operationId: getGrowthMarketingDraft
+      summary: Generate localized technical marketing draft
+      parameters:
+        - name: platform
+          in: query
+          schema:
+            type: string
+            enum: [habr, vc, dzen, telegram, yandex_direct]
+      responses:
+        '200':
+          description: Marketing draft
+  /api/growth/badge:
+    get:
+      operationId: getGrowthSvgBadge
+      summary: Dynamic SVG Cultural QA status badge
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: score
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: SVG badge image
+  /api/integrations/manifest:
+    get:
+      operationId: getIntegrationsManifest
+      summary: MultiSymbiosis integration manifest for Claude, Gemini, ChatGPT, Grok, Yandex Alice, and DeepSeek
+      responses:
+        '200':
+          description: Integration manifest and connection snippets
+  /api/integrations/claude/tools:
+    get:
+      operationId: getClaudeToolsSchema
+      summary: Anthropic Claude tool definitions (strict true, input_schema)
+      responses:
+        '200':
+          description: Claude tools array
+  /api/integrations/claude/tool-use:
+    post:
+      operationId: executeClaudeToolUse
+      summary: Execute an Anthropic tool_use block and return tool_result
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                input:
+                  type: object
+              required:
+                - name
+      responses:
+        '200':
+          description: Anthropic tool_result payload
+  /api/integrations/claude/mcp:
+    post:
+      operationId: handleClaudeMcpPost
+      summary: Streamable HTTP MCP JSON-RPC endpoint (initialize, tools/list, tools/call)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: MCP JSON-RPC response or SSE stream
+    get:
+      operationId: handleClaudeMcpSse
+      summary: Streamable HTTP MCP SSE stream endpoint
+      responses:
+        '200':
+          description: MCP SSE stream
+  /api/integrations/gemini/tools:
+    get:
+      operationId: getGeminiToolsSchema
+      summary: Google Gemini functionDeclarations in flat OpenAPI 3.0 subset
+      responses:
+        '200':
+          description: Gemini functionDeclarations
+  /api/integrations/gemini/function-call:
+    post:
+      operationId: executeGeminiFunctionCall
+      summary: Execute a Gemini functionCall and return functionResponse
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                args:
+                  type: object
+              required:
+                - name
+      responses:
+        '200':
+          description: Gemini functionResponse payload
+  /api/integrations/openai/tools:
+    get:
+      operationId: getOpenAiToolsSchema
+      summary: OpenAI / ChatGPT function-calling tools schema
+      responses:
+        '200':
+          description: OpenAI tools array
+  /api/integrations/grok/tools:
+    get:
+      operationId: getGrokToolsSchema
+      summary: xAI Grok tool-calling definitions validated against xAI constraints
+      responses:
+        '200':
+          description: Grok tools schema and system directive
+  /api/integrations/alice:
+    post:
+      operationId: handleYandexAliceWebhook
+      summary: Yandex Alice (Yandex Dialogs v1.0) skill webhook with 1600ms timeout budget and 1024-char limit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Yandex Dialogs v1.0 response
+  /api/integrations/deepseek/middleware:
+    post:
+      operationId: runDeepSeekClientMiddleware
+      summary: External DeepSeek client middleware (pre-compression via non-Chinese router, post think/CJK/placeholder audit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode:
+                  type: string
+                  enum: [pre, post]
+                prompt:
+                  type: string
+                source_text:
+                  type: string
+                output_text:
+                  type: string
+                target_language:
+                  type: string
+              required:
+                - mode
+      responses:
+        '200':
+          description: Pre-optimized prompt or post-scrubber QA audit result
+  /openapi.json:
+    get:
+      operationId: getOpenApiJson
+      summary: OpenAPI 3.1.0 JSON specification (ChatGPT Custom GPT Actions compatible)
+      responses:
+        '200':
+          description: OpenAPI 3.1.0 JSON document
+  /openapi.yaml:
+    get:
+      operationId: getOpenApiYaml
+      summary: Raw OpenAPI YAML specification
+      responses:
+        '200':
+          description: OpenAPI YAML document

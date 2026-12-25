@@ -4,16 +4,28 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     env_file:
       - .env
     environment:
       - NODE_ENV=production
       - PORT=3000
-      # При локальном запуске используется встроенная JSON‑база. Если нужен Postgres, раскомментируйте ниже:
-      #- DATABASE_URL=postgres://postgres:postgres@db:5432/lit
+      - SESSION_SECRET=${SESSION_SECRET:-change_me_in_production}
+      # Security & Auth Guards (disabled by default in production)
+      - ALLOW_DEMO_OAUTH=${ALLOW_DEMO_OAUTH:-false}
+      - ALLOW_SELF_SERVE_PAID_KEYS=${ALLOW_SELF_SERVE_PAID_KEYS:-false}
+      - DB_ALLOW_LOCAL_FALLBACK=${DB_ALLOW_LOCAL_FALLBACK:-false}
+      # Multi-Provider Translation Router (Non-Chinese models only)
+      - LIT_ROUTER_STRATEGY=${LIT_ROUTER_STRATEGY:-free_first}
+      - LIT_PROVIDER_COOLDOWN_MS=${LIT_PROVIDER_COOLDOWN_MS:-60000}
+      - LIT_LLM_TIMEOUT_MS=${LIT_LLM_TIMEOUT_MS:-20000}
+      - LIT_ALICE_TIMEOUT_MS=${LIT_ALICE_TIMEOUT_MS:-1600}
+      - LIT_MAX_TEXT_CHARS=${LIT_MAX_TEXT_CHARS:-10000}
+      # PostgreSQL connection (uncomment to use bundled db service)
+      # - DATABASE_URL=postgres://postgres:postgres@db:5432/lit
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
   db:
@@ -26,6 +38,11 @@ services:
       - pg_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:

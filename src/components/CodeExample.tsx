@@ -8,16 +8,17 @@ interface CodeExampleProps {
 export default function CodeExample({ apiKey = 'your_api_key' }: CodeExampleProps) {
   const [selectedLang, setSelectedLang] = useState<'curl' | 'javascript' | 'python'>('curl');
   const [copied, setCopied] = useState(false);
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
 
   const SNIPPETS = {
-    curl: `curl -X POST "${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/api/enhance" \\
+    curl: `curl -X POST "${origin}/api/enhance" \\
   -H "Content-Type: application/json" \\
   -H "x-api-key: ${apiKey}" \\
   -d '{
     "prompt": "Translate the user feedback and extract emotion",
     "text": "行けたら行く"
   }'`,
-    javascript: `const response = await fetch('${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/api/enhance', {
+    javascript: `const response = await fetch('${origin}/api/enhance', {
   method: 'POST',
   headers: {
     'Content-Type': 'application/json',
@@ -35,7 +36,7 @@ console.log(data.enhanced_prompt);
 `,
     python: `import requests
 
-url = "${typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'}/api/enhance"
+url = "${origin}/api/enhance"
 headers = {
     "Content-Type": "application/json",
     "x-api-key": "${apiKey}"

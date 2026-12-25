@@ -1,3 +1,5 @@
+import { getAppConfig } from './config';
+
 export interface BenchmarkEntry {
   id: string;
   sourceLang: string;
@@ -119,6 +121,8 @@ export function getBenchmarkSummary() {
 }
 
 export function generateMarketingDraft(platform: MarketingDraft['platform']): MarketingDraft {
+  const { publicUrl } = getAppConfig();
+
   switch (platform) {
     case 'habr':
       return {
@@ -176,7 +180,7 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
 
 Проект полностью открыт:
 - GitHub: https://github.com/Mohito-s/LostinTranslation
-- Интерактивная песочница: https://lostintranslation.dev
+- Интерактивная песочница: ${publicUrl}
 `,
         callToAction: 'Запустите интерактивную песочницу или поднимите локальный сервис через Docker, чтобы протестировать свои рабочие фразы.'
       };
@@ -196,7 +200,7 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
 
 ### Решение:
 Вместо дорогого ручного пруфридинга на каждый запрос мы создали автоматический **Cultural QA API** — он проверяет текст перед отправкой клиенту и выдает оценку риска от 0 до 100%.`,
-        callToAction: 'Проверьте сообщения вашей службы поддержки в бесплатной веб-версии сервиса: https://lostintranslation.dev'
+        callToAction: `Проверьте сообщения вашей службы поддержки в бесплатной веб-версии сервиса: ${publicUrl}`
       };
 
     case 'dzen':
@@ -213,7 +217,7 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
 3. «Да нет наверное» — три противоположных слова в одном предложении.
 
 Мы разработали сервис LostInTranslation, который объясняет искусственному интеллекту человеческие эмоции.`,
-        callToAction: 'Попробуйте сами проверить любую сложную фразу в интерактивном симуляторе на https://lostintranslation.dev'
+        callToAction: `Попробуйте сами проверить любую сложную фразу в интерактивном симуляторе на ${publicUrl}`
       };
 
     case 'telegram':
@@ -230,7 +234,7 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
 ✅ Готовый API + интерактивная веб-песочница
 ✅ Open Source (AGPL-3.0)
 
-🔗 Попробовать вживую: https://lostintranslation.dev
+🔗 Попробовать вживую: ${publicUrl}
 ⭐ Исходный код на GitHub: https://github.com/Mohito-s/LostinTranslation`,
         callToAction: 'Попробуйте разобрать свои любимые идиомы в онлайн-песочнице!'
       };
@@ -247,9 +251,9 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
           title2: 'Проверьте потерю смысла онлайн',
           text: 'Нейросети теряют контекст и подтекст. Автоматический аудит смысла. Open Source!',
           quickLinks: [
-            { title: 'Интерактивное демо', url: 'https://lostintranslation.dev/?tab=analyze' },
-            { title: 'Сравнение моделей', url: 'https://lostintranslation.dev/?tab=compare' },
-            { title: 'Документация API', url: 'https://lostintranslation.dev/#api' },
+            { title: 'Интерактивное демо', url: `${publicUrl}/?tab=analyze` },
+            { title: 'Сравнение моделей', url: `${publicUrl}/?tab=compare` },
+            { title: 'Документация API', url: `${publicUrl}/#api` },
             { title: 'GitHub репозиторий', url: 'https://github.com/Mohito-s/LostinTranslation' }
           ],
           negativeKeywords: [
@@ -264,7 +268,19 @@ export function generateMarketingDraft(platform: MarketingDraft['platform']): Ma
   }
 }
 
+export function escapeXml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function generateSvgBadge(status = 'Passed', score = '92/100'): string {
+  const safeStatus = escapeXml(status);
+  const safeScore = escapeXml(score);
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="20">
   <linearGradient id="b" x2="0" y2="100%">
     <stop offset="0" stop-color="#bbb" stop-opacity=".1"/>
@@ -281,8 +297,8 @@ export function generateSvgBadge(status = 'Passed', score = '92/100'): string {
   <g fill="#fff" text-anchor="middle" font-family="DejaVu Sans,Verdana,Geneva,sans-serif" font-size="11">
     <text x="45" y="15" fill="#010101" fill-opacity=".3">cultural QA</text>
     <text x="45" y="14">cultural QA</text>
-    <text x="135" y="15" fill="#010101" fill-opacity=".3">${status} ${score}</text>
-    <text x="135" y="14">${status} ${score}</text>
+    <text x="135" y="15" fill="#010101" fill-opacity=".3">${safeStatus} ${safeScore}</text>
+    <text x="135" y="14">${safeStatus} ${safeScore}</text>
   </g>
 </svg>`;
 }

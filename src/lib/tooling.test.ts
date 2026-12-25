@@ -92,8 +92,40 @@ describe('i18n Cultural QA CLI (scripts/qa-i18n.ts)', () => {
 });
 
 describe('LostInTranslation MCP Server (src/mcp.ts)', () => {
-  it('creates an MCP server instance cleanly', () => {
+  it('creates an MCP server instance with all 5 registered tools', async () => {
     const server = createLitMcpServer();
     expect(server).toBeDefined();
+
+    const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
+    const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js');
+
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test-client', version: '1.0.0' });
+
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ]);
+
+    const { tools } = await client.listTools();
+    const names = tools.map(t => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'lit_analyze_nuances',
+        'lit_compare_translation',
+        'lit_enhance_prompt',
+        'lit_optimize_prompt',
+        'lit_get_cultural_patterns',
+      ])
+    );
+
+    const patternsCall = await client.callTool({
+      name: 'lit_get_cultural_patterns',
+      arguments: { language: 'ja' },
+    });
+    expect((patternsCall.content as any[])[0].text).toContain('行けたら行く');
+
+    await client.close();
+    await server.close();
   });
 });

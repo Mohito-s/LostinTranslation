@@ -1148,8 +1148,8 @@ export default function ApiDocs({ lang = 'ru', onNavigateToDashboard }: ApiDocsP
         error: err.message || 'Network request failed',
         hint:
           lang === 'ru'
-            ? 'Проверьте соединение с локальным сервером LostInTranslation (порт 3000).'
-            : 'Check connection to local LostInTranslation server (port 3000).'
+            ? 'Проверьте соединение с сервером LostInTranslation.'
+            : 'Check connection to the LostInTranslation server.'
       });
     } finally {
       if (abortControllerRef.current === currentAbortController) {
@@ -1386,6 +1386,24 @@ export default function ApiDocs({ lang = 'ru', onNavigateToDashboard }: ApiDocsP
                   <span className="truncate">{t[lang].guides.limits}</span>
                 </button>
               </nav>
+            </div>
+
+            {/* MultiSymbiosis Reference Links */}
+            <div className="pt-3 mt-3 border-t border-white/10">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-amber-300/90 font-bold px-2 block mb-2">
+                MultiSymbiosis (AI Platforms)
+              </span>
+              <div className="flex flex-col gap-1 px-2 text-[11px] font-mono text-slate-400">
+                <span className="truncate text-sky-300/90">/api/integrations/manifest</span>
+                <span className="truncate">/api/integrations/claude/mcp</span>
+                <span className="truncate">/api/integrations/gemini/tools</span>
+                <span className="truncate">/api/integrations/openai/tools</span>
+                <span className="truncate">/api/integrations/grok/tools</span>
+                <span className="truncate">/api/integrations/alice</span>
+                <span className="truncate">/api/integrations/deepseek/middleware</span>
+                <span className="truncate text-emerald-300/90">/openapi.json (3.1.0)</span>
+                <span className="truncate text-emerald-300/90">/v1/models</span>
+              </div>
             </div>
 
             {/* Developer Dashboard Shortcut */}
@@ -1663,8 +1681,8 @@ export default function ApiDocs({ lang = 'ru', onNavigateToDashboard }: ApiDocsP
                   </li>
                   <li>
                     {lang === 'ru'
-                      ? 'Перенаправьте ваш OpenAI SDK baseURL на http://localhost:3000/v1.'
-                      : 'Point your OpenAI SDK client baseURL to http://localhost:3000/v1.'}
+                      ? `Перенаправьте ваш OpenAI SDK baseURL на ${getBaseUrl()}/v1.`
+                      : `Point your OpenAI SDK client baseURL to ${getBaseUrl()}/v1.`}
                   </li>
                   <li>
                     {lang === 'ru'
@@ -1857,7 +1875,7 @@ export default function ApiDocs({ lang = 'ru', onNavigateToDashboard }: ApiDocsP
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-slate-400">
-                  localhost:3000
+                  {typeof window !== 'undefined' ? window.location.host : 'localhost:3000'}
                 </span>
               </div>
 
