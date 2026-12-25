@@ -34,6 +34,8 @@
     "lint": "tsc --noEmit",
     "check": "tsc --noEmit && vitest run",
     "test:gateway": "node scripts/test-gateway.js",
+    "qa:i18n": "tsx scripts/qa-i18n.ts",
+    "mcp": "tsx src/mcp.ts",
     "cap:sync": "cap sync",
     "cap:add:android": "cap add android",
     "cap:open": "cap open android"
@@ -43,6 +45,7 @@
     "@capacitor/cli": "^8.5.3",
     "@capacitor/core": "^8.5.3",
     "@google/genai": "^2.4.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/vite": "^4.1.14",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^5.0.4",
@@ -62,7 +65,8 @@
     "swagger-ui-express": "^5.0.0",
     "three": "^0.186.1",
     "vite": "^6.2.3",
-    "yamljs": "^0.3.0"
+    "yamljs": "^0.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
