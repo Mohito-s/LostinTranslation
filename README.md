@@ -106,6 +106,7 @@
 | `GET`  | `/openapi.json` / `/openapi.yaml` | — | Спецификация OpenAPI `3.1.0` (с `operationId` для ChatGPT Actions) и YAML |
 | `POST` | `/api/analyze` | опционально (ключ или токен) | Анализ текста на культурные потери смысла |
 | `POST` | `/api/compare` | опционально (ключ или токен) | Cultural QA: сравнение «исходник → перевод», severity + скоринг |
+| `POST` | `/api/i18n/batch` | опционально (ключ или токен) | Tree-preserving batch i18n QA + проверка плейсхолдеров (`{{var}}`, `%s`, `<tag>`) + безопасный `auto_fix` |
 | `POST` | `/api/enhance` | **обязателен API-ключ** (`x-api-key` / `Bearer`) | Обогащение промта культурным контекстом |
 | `POST` | `/api/optimize-prompt` | опционально (ключ или токен) | Token Saver: перевод промта в high-density English (до 65% экономии токенов) |
 | `POST` | `/v1/chat/completions` | опционально (ключ или токен) | Drop-in OpenAI-совместимый прокси с культурной оптимизацией и SSE |

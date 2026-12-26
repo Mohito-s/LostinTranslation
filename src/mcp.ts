@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { analyzeText, compareTranslation } from './lib/analyze';
+import { auditAndFixI18nTree } from './lib/i18nBatch';
 import { enhancePrompt, optimizePrompt } from './lib/enhance';
 import { getCulturalPatterns, getSupportedPatternLanguages } from './lib/patterns';
 import { getActiveRouteSignature, hasLiveLlmProvider } from './lib/providerRouter';
@@ -115,6 +116,33 @@ export function createLitMcpServer(): McpServer {
             ),
           },
         ],
+      };
+    }
+  );
+
+  server.registerTool(
+    'lit_audit_i18n_batch',
+    {
+      title: 'Tree-Preserving Batch i18n Cultural QA',
+      description: 'Audit nested i18n JSON trees for cultural meaning loss and placeholder mismatches ({{var}}, {count}, %s, <tag>), optionally returning a tree-preserving fixed_target JSON.',
+      inputSchema: {
+        source: z.record(z.string(), z.any()).describe('Source-language nested JSON object.'),
+        target: z.record(z.string(), z.any()).describe('Target-language nested JSON object to audit/fix.'),
+        target_language: z.string().optional().default('en').describe('Target language code (default: en).'),
+        auto_fix: z.boolean().optional().default(false).describe('Return fixed_target with safe tree-preserving replacements applied.'),
+        limit: z.number().int().min(1).max(500).optional().default(100).describe('Max leaf keys to check.'),
+      },
+    },
+    async ({ source, target, target_language, auto_fix, limit }) => {
+      const result = await auditAndFixI18nTree({
+        source,
+        target,
+        targetLanguage: target_language || 'en',
+        autoFix: Boolean(auto_fix),
+        limit: limit ?? 100,
+      });
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
       };
     }
   );
