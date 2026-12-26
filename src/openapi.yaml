@@ -130,6 +130,43 @@ paths:
           description: Current user
         '401':
           description: Unauthorized
+  /api/i18n/batch:
+    post:
+      operationId: auditAndFixI18nBatch
+      summary: Tree-preserving batch Cultural QA for nested i18n JSON files with placeholder guard and optional auto-fix
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: object
+                  description: Source-language nested JSON localization tree
+                target:
+                  type: object
+                  description: Target-language nested JSON localization tree
+                target_language:
+                  type: string
+                auto_fix:
+                  type: boolean
+                limit:
+                  type: integer
+              required:
+                - source
+                - target
+      responses:
+        '200':
+          description: Batch audit summary, per-key issues/placeholder diffs, and tree-preserving fixed_target JSON
+        '400':
+          description: Invalid source/target JSON tree
+        '429':
+          description: Rate limit exceeded
   /api/analyze:
     post:
       operationId: analyzeCulturalNuances

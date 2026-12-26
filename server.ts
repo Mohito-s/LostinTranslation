@@ -36,6 +36,7 @@ import {
   AuthenticatedRequest
 } from './src/lib/auth';
 import { analyzeText, compareTranslation } from './src/lib/analyze';
+import { auditAndFixI18nTree } from './src/lib/i18nBatch';
 import { enhancePrompt, optimizePrompt } from './src/lib/enhance';
 import { hasUpstreamConfig, processChatCompletion } from './src/lib/chatProxy';
 import { getGeminiModel } from './src/lib/geminiClient';
@@ -496,6 +497,79 @@ export async function createApp() {
     } catch (error) {
       logger.error({ err: error }, 'Error in /api/compare');
       res.status(500).json({ error: 'Internal server error comparing translation' });
+    }
+  });
+
+  // 2b. POST /api/i18n/batch - Tree-preserving batch Cultural QA + placeholder guard + optional auto-fix
+  app.post('/api/i18n/batch', optionalAuth, async (req: AuthenticatedRequest, res) => {
+    try {
+      const currentConfig = getAppConfig();
+      const { source, target, target_language, auto_fix, limit } = req.body || {};
+
+      if (!source || typeof source !== 'object' || !target || typeof target !== 'object') {
+        res.status(400).json({
+          error: 'source and target must be JSON objects or arrays representing i18n trees',
+        });
+        return;
+      }
+
+      const apiKeyString = extractBearerOrApiKey(req);
+      let activeKeyObj = null;
+      if (apiKeyString) {
+        activeKeyObj = await validateApiKey(apiKeyString);
+        if (!activeKeyObj) {
+          res.status(401).json({ error: 'Invalid or revoked API key' });
+          return;
+        }
+      }
+
+      const ip = resolveClientIp(req);
+      const limitCheck = await checkRateLimit(ip, activeKeyObj);
+      if (!limitCheck.allowed) {
+        res.status(429).json({
+          error: 'Rate limit exceeded',
+          limit: limitCheck.limit,
+          remaining: limitCheck.remaining,
+          resetHours: limitCheck.resetHours,
+          message: activeKeyObj
+            ? `Your API key has hit its limit of ${limitCheck.limit} requests per 24 hours.`
+            : `Your anonymous IP has hit its daily demo limit of ${limitCheck.limit} requests.`,
+        });
+        return;
+      }
+
+      const parsedLimit =
+        typeof limit === 'number' && Number.isFinite(limit) ? Math.max(1, Math.min(limit, 500)) : 100;
+
+      const result = await auditAndFixI18nTree({
+        source,
+        target,
+        targetLanguage: typeof target_language === 'string' ? target_language : currentConfig.defaultTargetLanguage,
+        autoFix: Boolean(auto_fix),
+        limit: parsedLimit,
+      });
+
+      await addUsageLog({
+        userId: activeKeyObj ? activeKeyObj.userId : (req.user ? req.user.id : null),
+        apiKey: activeKeyObj ? activeKeyObj.key : 'free',
+        endpoint: 'i18n-batch',
+        textLength: JSON.stringify(source).length + JSON.stringify(target).length,
+        lossesDetected: result.summary.flagged_keys,
+        success: true,
+        ipAddress: ip,
+      });
+
+      res.setHeader('X-LIT-Mode', result.mode);
+      res.setHeader('X-LIT-Batch-Checked', String(result.summary.checked_keys));
+      res.setHeader('X-LIT-Batch-Flagged', String(result.summary.flagged_keys));
+      res.setHeader('X-LIT-Batch-Fixed', String(result.summary.fixed_keys));
+      res.setHeader('X-RateLimit-Limit', limitCheck.limit);
+      res.setHeader('X-RateLimit-Remaining', Math.max(0, limitCheck.remaining - 1));
+
+      res.json(result);
+    } catch (error) {
+      logger.error({ err: error }, 'Error in /api/i18n/batch');
+      res.status(500).json({ error: 'Internal server error processing i18n batch' });
     }
   });
 
