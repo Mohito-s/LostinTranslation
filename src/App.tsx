@@ -835,7 +835,7 @@ export default function App() {
               }`}
               onClick={() => switchTab('home')}
             >
-              {currentTab === 'home' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38bdf8] shrink-0" />}
+              {currentTab === 'home' && <span className="w-1.5 h-1.5 rounded-full bg-rose-300 shadow-[0_0_8px_#f9a8d4] shrink-0" />}
               <span>{TRANSLATIONS[lang].navHome}</span>
             </button>
             <button
@@ -847,7 +847,7 @@ export default function App() {
               }`}
               onClick={() => switchTab('demo')}
             >
-              {currentTab === 'demo' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38bdf8] shrink-0" />}
+              {currentTab === 'demo' && <span className="w-1.5 h-1.5 rounded-full bg-rose-300 shadow-[0_0_8px_#f9a8d4] shrink-0" />}
               <span>{TRANSLATIONS[lang].navSandbox}</span>
             </button>
             <button
@@ -859,7 +859,7 @@ export default function App() {
               }`}
               onClick={() => switchTab('docs')}
             >
-              {currentTab === 'docs' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38bdf8] shrink-0" />}
+              {currentTab === 'docs' && <span className="w-1.5 h-1.5 rounded-full bg-rose-300 shadow-[0_0_8px_#f9a8d4] shrink-0" />}
               <span>{TRANSLATIONS[lang].navDocs}</span>
             </button>
             <button
@@ -871,7 +871,7 @@ export default function App() {
               }`}
               onClick={() => switchTab('integrations')}
             >
-              {currentTab === 'integrations' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38bdf8] shrink-0" />}
+              {currentTab === 'integrations' && <span className="w-1.5 h-1.5 rounded-full bg-rose-300 shadow-[0_0_8px_#f9a8d4] shrink-0" />}
               <span>{TRANSLATIONS[lang].navIntegrations}</span>
             </button>
 
@@ -1054,7 +1054,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.15 } }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col items-center justify-center text-center relative pt-44 sm:pt-4 pb-4 px-4 my-auto w-full"
+              className="flex flex-col items-center justify-center text-center relative pt-32 sm:pt-4 pb-4 px-4 my-auto w-full"
             >
               <div className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
                 {/* Status Chip */}
@@ -1066,7 +1066,7 @@ export default function App() {
                         : 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
                     }`}
                   />
-                  <span className="tracking-widest font-mono text-[10px] sm:text-[11px] text-sky-300 font-semibold uppercase">
+                  <span className="tracking-widest font-mono text-[10px] sm:text-[11px] text-amber-200 font-semibold uppercase">
                     {healthInfo?.llm_mode === 'live'
                       ? (lang === 'ru' ? 'LIVE РЕЖИМ' : 'LIVE AI MODE')
                       : (lang === 'ru' ? 'ДЕМО-РЕЖИМ (MOCK)' : 'DEMO MODE (MOCK)')}
@@ -1115,7 +1115,7 @@ export default function App() {
                   <button
                     id="btn-hero-docs"
                     onClick={() => switchTab('docs')}
-                    className="w-full sm:w-auto px-7 py-3 bg-white/[0.08] hover:bg-white/[0.15] text-white font-medium rounded-full border border-white/20 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:border-amber-300/40"
+                    className="w-full sm:w-auto px-7 py-3 bg-black/40 hover:bg-black/55 text-white font-medium rounded-full border border-white/25 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.55)] hover:border-amber-300/45"
                   >
                     <BookOpen size={15} className="text-amber-200" />
                     <span>{TRANSLATIONS[lang].heroBtnDocs}</span>
@@ -1124,7 +1124,7 @@ export default function App() {
 
                 {/* Quick cURL one-liner */}
                 <div className="mt-6 flex items-center gap-2 sm:gap-3 px-3.5 sm:px-5 py-2 rounded-full bg-black/60 border border-white/15 text-[11px] sm:text-xs font-mono text-slate-200 shadow-xl backdrop-blur-2xl w-full max-w-xs sm:max-w-xl mx-auto overflow-hidden">
-                  <span className="text-sky-400 font-semibold shrink-0">terminal</span>
+                  <span className="text-rose-300 font-semibold shrink-0">terminal</span>
                   <span className="text-slate-500 shrink-0">$</span>
                   <span className="text-slate-200 truncate font-mono">
                     curl -X POST {typeof window !== 'undefined' ? window.location.origin : 'https://lostintranslation.dev'}/api/analyze
@@ -1144,13 +1144,13 @@ export default function App() {
                 </div>
 
                 {/* Metrics Bar */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-8 py-3.5 border-y border-white/10 text-center backdrop-blur-md bg-white/[0.02] rounded-2xl">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-8 py-3.5 px-4 border border-white/15 text-center backdrop-blur-xl bg-black/45 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.55)]">
                   <div>
                     <div className="text-xl font-sans font-bold text-white">15+</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Маркеров культуры' : 'Linguistic markers'}</div>
                   </div>
                   <div>
-                    <div className="text-xl font-mono font-bold text-sky-300">&lt; 15ms</div>
+                    <div className="text-xl font-mono font-bold text-amber-200">&lt; 15ms</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Латентность шлюза' : 'Gateway latency'}</div>
                   </div>
                   <div>
