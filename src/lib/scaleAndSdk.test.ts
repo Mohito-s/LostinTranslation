@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -66,10 +66,17 @@ describe('Zero-dependency Client SDK (src/sdk/index.ts)', () => {
     delete process.env.POSTGRES_URL;
     delete process.env.GEMINI_API_KEY;
     delete process.env.LIT_PROVIDERS_JSON;
+    delete process.env.REDIS_URL;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.RATE_LIMIT_FREE_IP;
     process.env.NODE_ENV = 'test';
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lit-sdk-'));
     process.chdir(tempDir);
 
+    vi.resetModules();
+    const { resetRateLimitState: resetFreshRateLimit } = await import('./rateLimit');
+    resetFreshRateLimit();
     const { createApp } = await import('../../server.ts');
     const app = await createApp();
     server = http.createServer(app);

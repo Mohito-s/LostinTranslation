@@ -12,16 +12,16 @@ html {
   color-scheme: dark;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  background-color: #05070a;
+  background-color: #050408;
 }
 
 body {
-  @apply bg-[#05070a] text-[#f1f5f9] antialiased;
+  @apply bg-[#050408] text-[#f5f0f4] antialiased;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
-  background: radial-gradient(circle at 50% 35%, #0e1726 0%, #05070a 70%);
+  background: radial-gradient(circle at 50% 35%, #160b16 0%, #050408 72%);
   background-attachment: fixed;
   font-family: var(--font-sans);
   overflow-x: hidden;
@@ -70,20 +70,20 @@ body {
 }
 
 .celestial-btn-primary, .apple-btn-primary {
-  background: rgba(14, 165, 233, 0.16);
-  color: #f0f9ff;
-  border: 1px solid rgba(56, 189, 248, 0.40);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.22), rgba(245, 180, 75, 0.20));
+  color: #fff5f8;
+  border: 1px solid rgba(249, 168, 212, 0.42);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.25);
+  box-shadow: 0 0 26px rgba(244, 114, 182, 0.22), inset 0 1px 0 rgba(255, 240, 245, 0.16);
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
   will-change: transform;
 }
 
 .celestial-btn-primary:hover, .apple-btn-primary:hover {
-  background: rgba(14, 165, 233, 0.28);
-  border-color: rgba(56, 189, 248, 0.65);
-  box-shadow: 0 0 32px rgba(56, 189, 248, 0.45);
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.34), rgba(251, 191, 36, 0.28));
+  border-color: rgba(253, 224, 145, 0.68);
+  box-shadow: 0 0 34px rgba(251, 191, 36, 0.32), 0 0 20px rgba(244, 114, 182, 0.28);
   transform: translateY(-1px) scale(1.015);
   color: #ffffff;
 }
