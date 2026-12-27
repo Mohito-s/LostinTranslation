@@ -399,10 +399,10 @@ export function loadOpenApiYamlText(): string {
     path.join(process.cwd(), 'src/openapi.yaml'),
     path.join(process.cwd(), 'openapi.yaml'),
   ];
-  if (typeof import.meta !== 'undefined' && import.meta.url) {
-    const dir = path.dirname(fileURLToPath(import.meta.url));
-    candidatePaths.push(path.resolve(dir, '../openapi.yaml'));
-    candidatePaths.push(path.resolve(dir, '../../src/openapi.yaml'));
+  if (typeof __dirname !== 'undefined') {
+    candidatePaths.push(path.resolve(__dirname, '../openapi.yaml'));
+    candidatePaths.push(path.resolve(__dirname, '../../src/openapi.yaml'));
+    candidatePaths.push(path.resolve(__dirname, '../src/openapi.yaml'));
   }
 
   const resolved = candidatePaths.find(p => fs.existsSync(p));

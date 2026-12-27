@@ -159,7 +159,11 @@ async function main() {
   );
 }
 
-const isDirectRun = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const isDirectRun =
+  (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) ||
+  (process.env.NODE_ENV !== 'test' &&
+    Boolean(process.argv[1]) &&
+    /(?:^|[\\/])mcp\.(?:ts|js|cjs|mjs)$/.test(process.argv[1]));
 if (isDirectRun) {
   main().catch(err => {
     console.error('[LostInTranslation MCP] Fatal error:', err);

@@ -451,6 +451,32 @@ export default function App() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
   const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
+  const [healthInfo, setHealthInfo] = useState<{
+    llm_mode: 'live' | 'mock';
+    active_route?: string;
+    gemini_model?: string;
+  } | null>(null);
+
+  // Fetch live gateway mode & active router summary from /api/health
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (!active || !data) return;
+        setHealthInfo({
+          llm_mode: data.llm_mode === 'live' ? 'live' : 'mock',
+          active_route: data.router?.active_route || data.gemini_model,
+          gemini_model: data.gemini_model,
+        });
+      })
+      .catch(() => {
+        // Ignore transient offline health checks
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Eagerly prefetch lazy modules in background so tab switching is instantaneous
   useEffect(() => {
@@ -752,9 +778,32 @@ export default function App() {
         <div className="text-slate-400 text-xs hidden lg:block">
           Semantic Precision Gateway & Token Saver for LLMs
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] animate-pulse" />
-          <span className="text-[10px] font-semibold tracking-wider text-emerald-400 uppercase">SYSTEM ACTIVE</span>
+        <div
+          className="flex items-center gap-1.5 sm:gap-2 shrink-0"
+          title={
+            healthInfo?.llm_mode === 'live'
+              ? `Live LLM route: ${healthInfo.active_route || 'configured'}`
+              : lang === 'ru'
+                ? 'Демо-режим (mock): работает на 23 культурных паттернах без ключа. Добавьте GEMINI_API_KEY / GROQ_API_KEY / OLLAMA_BASE_URL в .env для live AI.'
+                : 'Demo mode (mock): powered by 23 open cultural patterns without keys. Set GEMINI_API_KEY / GROQ_API_KEY / OLLAMA_BASE_URL in .env for live AI.'
+          }
+        >
+          <span
+            className={`w-2 h-2 rounded-full animate-pulse ${
+              healthInfo?.llm_mode === 'live'
+                ? 'bg-emerald-400 shadow-[0_0_10px_#34d399]'
+                : 'bg-amber-400 shadow-[0_0_10px_#fbbf24]'
+            }`}
+          />
+          <span
+            className={`text-[10px] font-semibold tracking-wider uppercase ${
+              healthInfo?.llm_mode === 'live' ? 'text-emerald-400' : 'text-amber-300'
+            }`}
+          >
+            {healthInfo?.llm_mode === 'live'
+              ? `LIVE AI${healthInfo.active_route ? ` • ${healthInfo.active_route}` : ''}`
+              : 'DEMO MODE (MOCK)'}
+          </span>
         </div>
       </div>
 
@@ -1010,18 +1059,30 @@ export default function App() {
               <div className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
                 {/* Status Chip */}
                 <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-white/95 bg-white/[0.06] border border-white/15 rounded-full px-3.5 py-1 mb-5 backdrop-blur-2xl shadow-xl max-w-[95%]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] animate-pulse shrink-0" />
+                  <span
+                    className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
+                      healthInfo?.llm_mode === 'live'
+                        ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                        : 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                    }`}
+                  />
                   <span className="tracking-widest font-mono text-[10px] sm:text-[11px] text-sky-300 font-semibold uppercase">
-                    {lang === 'ru' ? 'СИСТЕМА АКТИВНА' : 'SYSTEM OPERATIONAL'}
+                    {healthInfo?.llm_mode === 'live'
+                      ? (lang === 'ru' ? 'LIVE РЕЖИМ' : 'LIVE AI MODE')
+                      : (lang === 'ru' ? 'ДЕМО-РЕЖИМ (MOCK)' : 'DEMO MODE (MOCK)')}
                   </span>
                   <span className="text-white/20 hidden xs:inline">•</span>
-                  <span className="text-slate-300 font-mono text-[10px] sm:text-[11px] hidden xs:inline">LATENCY &lt; 15MS</span>
+                  <span className="text-slate-300 font-mono text-[10px] sm:text-[11px] hidden xs:inline">
+                    {healthInfo?.llm_mode === 'live' && healthInfo.active_route
+                      ? healthInfo.active_route.toUpperCase()
+                      : '23 PATTERNS • 8 LANGS'}
+                  </span>
                   <span className="text-white/20 hidden sm:inline">•</span>
-                  <span className="text-emerald-400 font-mono text-[10px] sm:text-[11px] hidden sm:inline">100% CONTEXT</span>
+                  <span className="text-emerald-400 font-mono text-[10px] sm:text-[11px] hidden sm:inline">6 AI INTEGRATIONS</span>
                 </div>
 
                 {/* Spaced Elegant Typography in Mattka style */}
-                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-extralight tracking-[0.16em] sm:tracking-[0.24em] md:tracking-[0.28em] uppercase text-cyan-100/90 leading-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] select-none whitespace-nowrap max-w-full">
+                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] xl:text-6xl font-extralight tracking-[0.12em] sm:tracking-[0.18em] md:tracking-[0.22em] pl-[0.12em] sm:pl-[0.18em] md:pl-[0.22em] uppercase text-cyan-100/90 leading-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] select-none whitespace-nowrap max-w-full">
                   LOST IN TRANSLATION
                 </h1>
 
