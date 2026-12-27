@@ -31,7 +31,7 @@ import {
   User
 } from 'lucide-react';
 import DemoWidget from './components/DemoWidget';
-import { MattkaOrbCanvas } from './components/MattkaOrbCanvas';
+import { LITOrbCanvas } from './components/LITOrbCanvas';
 
 // Lazy loaded code-split routes and modals for optimized bundle size
 const Integrations = React.lazy(() => import('./components/Integrations'));
@@ -764,7 +764,7 @@ export default function App() {
     <div className="min-h-screen bg-transparent text-[#f1f5f9] flex flex-col font-sans relative overflow-x-hidden selection:bg-amber-400/30">
 
       {/* PERSISTENT LIVING ORB & COSMIC STARDUST BACKGROUND (Seamless across all tabs) */}
-      <MattkaOrbCanvas isHero={currentTab === 'home'} />
+      <LITOrbCanvas isHero={currentTab === 'home'} />
 
       {/* TOP MASTHEAD BANNER */}
       <div className="border-b border-white/[0.04] bg-black/15 backdrop-blur-2xl text-slate-400 py-1.5 px-3 sm:px-4 text-[11px] sm:text-xs font-sans tracking-wide flex items-center justify-between max-w-7xl mx-auto w-full overflow-hidden relative z-10">
@@ -1081,23 +1081,23 @@ export default function App() {
                   <span className="text-emerald-400 font-mono text-[10px] sm:text-[11px] hidden sm:inline">6 AI INTEGRATIONS</span>
                 </div>
 
-                {/* Spaced Elegant Typography in Mattka style */}
-                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] xl:text-6xl font-extralight tracking-[0.12em] sm:tracking-[0.18em] md:tracking-[0.22em] pl-[0.12em] sm:pl-[0.18em] md:pl-[0.22em] uppercase text-cyan-100/90 leading-tight drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)] select-none whitespace-nowrap max-w-full">
+                {/* Spaced Hero Typography — Rose Quartz & Champagne Gold */}
+                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] xl:text-6xl font-extralight tracking-[0.12em] sm:tracking-[0.18em] md:tracking-[0.22em] pl-[0.12em] sm:pl-[0.18em] md:pl-[0.22em] uppercase text-transparent bg-clip-text bg-gradient-to-r from-rose-100 via-amber-100 to-rose-200 leading-tight drop-shadow-[0_4px_28px_rgba(0,0,0,0.92)] select-none whitespace-nowrap max-w-full">
                   LOST IN TRANSLATION
                 </h1>
 
-                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.16em] sm:tracking-[0.32em] uppercase text-cyan-300/70 max-w-full px-2">
-                  <span className="text-cyan-400 font-bold shrink-0">[</span>
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-200 via-sky-300 to-amber-100 font-medium truncate">
+                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.16em] sm:tracking-[0.32em] uppercase text-rose-200/80 max-w-full px-2">
+                  <span className="text-amber-300 font-bold shrink-0">[</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-pink-200 to-amber-200 font-medium truncate">
                     {lang === 'ru' ? 'ИИ-ШЛЮЗ КУЛЬТУРНОГО СМЫСЛА И СЕМАНТИКИ' : 'AI CULTURAL LINGUISTIC MIDDLEWARE'}
                   </span>
-                  <span className="text-cyan-400 font-bold shrink-0">]</span>
+                  <span className="text-amber-300 font-bold shrink-0">]</span>
                 </div>
 
                 {/* Headline */}
                 <p className="text-sm sm:text-lg text-white/90 font-light max-w-xl mx-auto mt-4 leading-relaxed drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
                   {TRANSLATIONS[lang].heroTitle}{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-rose-300 to-amber-100 font-normal">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-pink-200 to-amber-200 font-normal">
                     {TRANSLATIONS[lang].heroTitleHighlight}
                   </span>
                 </p>
@@ -1107,17 +1107,17 @@ export default function App() {
                   <button
                     id="btn-hero-demo"
                     onClick={() => switchTab('demo')}
-                    className="celestial-btn-primary w-full sm:w-auto px-7 py-3 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 font-semibold rounded-full border border-sky-400/40 backdrop-blur-md shadow-[0_0_35px_rgba(56,189,248,0.35)] hover:shadow-[0_0_45px_rgba(56,189,248,0.5)] transition-all flex items-center justify-center gap-2.5 cursor-pointer text-sm hover:scale-[1.03]"
+                    className="celestial-btn-primary w-full sm:w-auto px-7 py-3 bg-gradient-to-r from-rose-500/25 via-pink-400/20 to-amber-400/25 hover:from-rose-500/35 hover:to-amber-400/35 text-rose-50 font-semibold rounded-full border border-rose-300/40 backdrop-blur-md shadow-[0_0_32px_rgba(244,167,193,0.3)] hover:shadow-[0_0_42px_rgba(246,201,110,0.42)] transition-all flex items-center justify-center gap-2.5 cursor-pointer text-sm hover:scale-[1.03]"
                   >
                     <span>{TRANSLATIONS[lang].heroBtnSandbox}</span>
-                    <ArrowRight size={15} />
+                    <ArrowRight size={15} className="text-amber-200" />
                   </button>
                   <button
                     id="btn-hero-docs"
                     onClick={() => switchTab('docs')}
-                    className="w-full sm:w-auto px-7 py-3 bg-white/[0.08] hover:bg-white/[0.16] text-white font-medium rounded-full border border-white/20 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:border-sky-400/40"
+                    className="w-full sm:w-auto px-7 py-3 bg-white/[0.08] hover:bg-white/[0.15] text-white font-medium rounded-full border border-white/20 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:border-amber-300/40"
                   >
-                    <BookOpen size={15} className="text-sky-400" />
+                    <BookOpen size={15} className="text-amber-200" />
                     <span>{TRANSLATIONS[lang].heroBtnDocs}</span>
                   </button>
                 </div>
