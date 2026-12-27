@@ -1,5 +1,6 @@
 import { getRecentLogsStats, ApiKey } from './db';
 import { getAppConfig } from './config';
+import { incrementRedisWindow, isRedisConfigured } from './redisClient';
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -7,6 +8,7 @@ export interface RateLimitResult {
   remaining: number;
   resetHours: number;
   retryAfterSeconds?: number;
+  store?: 'redis' | 'memory';
   error?: string;
 }
 
@@ -78,6 +80,25 @@ export async function checkRateLimit(ipAddress: string, apiKeyObj: ApiKey | null
     ? (apiKeyObj!.tier === 'paid' ? paidKeyDaily : freeKeyDaily)
     : freeIpDaily;
 
+  // Optional distributed Redis backend (REDIS_URL or UPSTASH_REDIS_REST_URL)
+  if (isRedisConfigured()) {
+    const redisRes = await incrementRedisWindow(`lit:rl:${bucketKey}`, ONE_DAY_MS);
+    if (redisRes) {
+      const allowed = redisRes.count <= limit;
+      const effectiveUsedBefore = Math.max(0, redisRes.count - 1);
+      const remaining = allowed ? Math.max(0, limit - effectiveUsedBefore) : 0;
+      const resetHours = Math.max(0.1, parseFloat((Math.max(1000, redisRes.ttlMs) / (1000 * 60 * 60)).toFixed(1)));
+      return {
+        allowed,
+        limit,
+        remaining,
+        resetHours,
+        store: 'redis',
+        ...(!allowed ? { retryAfterSeconds: Math.max(1, Math.ceil(redisRes.ttlMs / 1000)) } : {}),
+      };
+    }
+  }
+
   return withBucketLock(bucketKey, async () => {
     const nowMs = Date.now();
     const oneDayAgoMs = nowMs - ONE_DAY_MS;
@@ -126,6 +147,7 @@ export async function checkRateLimit(ipAddress: string, apiKeyObj: ApiKey | null
       limit,
       remaining,
       resetHours,
+      store: 'memory',
     };
   });
 }

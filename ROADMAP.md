@@ -26,8 +26,10 @@
 - [x] Готовые примеры локализаций (`examples/locales/ru.json` ↔ `en.json`) для быстрого запуска `npm run qa:i18n`
 - [x] Готовый Composite GitHub Action (`.github/actions/i18n-qa/action.yml` + `examples/workflows/i18n-qa.yml`) с Markdown Summary в PR
 
-## Дальнейшие идеи
+## Фаза 4: Продуктовая зрелость и масштабирование (завершено)
 
-- [ ] Публичный npm-пакет / клиентский SDK для Node и Python
-- [ ] Миграция `local_db.json` → PostgreSQL (`pg:migrate`)
-- [ ] Отображение живого бейджа `LIVE / MOCK` и метрик `gpt-tokenizer` в React UI
+- [x] Tree-preserving Batch i18n Cultural QA (`POST /api/i18n/batch`, CLI `--fix --out`, защита плейсхолдеров `{{var}}`/`%s`/`<tag>`, MCP `lit_audit_i18n_batch`)
+- [x] Живой бейдж `LIVE AI / DEMO MODE (MOCK)` + активный роут в React UI и 0 предупреждений сборки (`vendor-three` + чистый CJS-бандл)
+- [x] Опциональный распределённый Redis rate-limit (`REDIS_URL` / Upstash REST API) с безопасным фолбэком в memory mutex
+- [x] Zero-dependency типизированный клиентский SDK (`src/sdk/index.ts`) для Node.js и браузера
+- [x] Транзакционная идемпотентная миграция `local_db.json` → PostgreSQL (`npm run pg:migrate`)
