@@ -1054,7 +1054,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.15 } }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col items-center justify-center text-center relative py-4 px-4 my-auto w-full"
+              className="flex flex-col items-center justify-center text-center relative pt-44 sm:pt-4 pb-4 px-4 my-auto w-full"
             >
               <div className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
                 {/* Status Chip */}
@@ -1086,7 +1086,7 @@ export default function App() {
                   LOST IN TRANSLATION
                 </h1>
 
-                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.16em] sm:tracking-[0.32em] uppercase text-rose-200/80 max-w-full px-2">
+                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.07em] sm:tracking-[0.28em] uppercase text-rose-200/80 max-w-full px-2">
                   <span className="text-amber-300 font-bold shrink-0">[</span>
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-pink-200 to-amber-200 font-medium truncate">
                     {lang === 'ru' ? 'ИИ-ШЛЮЗ КУЛЬТУРНОГО СМЫСЛА И СЕМАНТИКИ' : 'AI CULTURAL LINGUISTIC MIDDLEWARE'}
@@ -1829,6 +1829,8 @@ export default function App() {
           </div>
           <div className="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 text-xs">
             <a href="https://github.com/Mohito-s/LostinTranslation" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub (AGPL-3.0)</a>
+            <span className="text-slate-600 hidden sm:inline">•</span>
+            <a href="https://t.me/ElfVoin" target="_blank" rel="noopener noreferrer" className="hover:text-rose-200 transition-colors">Telegram (@ElfVoin)</a>
             <span className="text-slate-600 hidden sm:inline">•</span>
             <button
               id="footer-btn-privacy"

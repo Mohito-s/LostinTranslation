@@ -233,13 +233,13 @@ export default function SupportModal({
                   </a>
 
                   <a
-                    href="https://t.me"
+                    href="https://t.me/ElfVoin"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-4 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-sky-400/40 rounded-xl transition-all group flex flex-col justify-between shadow-sm"
+                    className="p-4 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-rose-300/40 rounded-xl transition-all group flex flex-col justify-between shadow-sm"
                   >
                     <div>
-                      <div className="flex items-center gap-2 text-slate-200 group-hover:text-sky-300 font-sans font-bold text-sm">
+                      <div className="flex items-center gap-2 text-slate-200 group-hover:text-rose-200 font-sans font-bold text-sm">
                         <Send size={16} />
                         <span>{t[lang].telegramBtn}</span>
                       </div>
@@ -247,7 +247,7 @@ export default function SupportModal({
                         {t[lang].telegramDesc}
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-sky-400/80 mt-3 block">@MohitoDev • Developer Community ↗</span>
+                    <span className="text-[10px] font-mono text-amber-300/90 mt-3 block">t.me/ElfVoin (@ElfVoin) ↗</span>
                   </a>
                 </div>
               </div>
