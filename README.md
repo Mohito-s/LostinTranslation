@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/Mohito-s/LostinTranslation/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohito-s/LostinTranslation/actions/workflows/ci.yml)
 ![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL%20v3-slate.svg)
-![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-slate.svg)
+![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-slate.svg)
+
+**Live Demo:** [lostintranslation.onrender.com](https://lostintranslation.onrender.com) · **Swagger UI:** [/docs](https://lostintranslation.onrender.com/docs) *(Render Free Tier — холодный старт ~20–30с после простоя)*
 
 **[RU]** Инструмент Cultural QA для локализаций (`i18n`) и лингвистический API-шлюз. Проверяет переводы на потери культурного и прагматического смысла (вежливые отказы, модальные частицы, understatement), следит за сохранностью плейсхолдеров (`{{var}}`, `{count}`, `%s`, `<tag>`), маршрутизирует запросы между бесплатными/локальными/платными **некитайскими** провайдерами и предоставляет адаптеры для 6 ИИ-платформ.
 
