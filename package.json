@@ -36,6 +36,7 @@
     "test:gateway": "node scripts/test-gateway.js",
     "qa:i18n": "tsx scripts/qa-i18n.ts",
     "mcp": "tsx src/mcp.ts",
+    "pg:migrate": "tsx scripts/pg-migrate.ts",
     "cap:sync": "cap sync",
     "cap:add:android": "cap add android",
     "cap:open": "cap open android"
