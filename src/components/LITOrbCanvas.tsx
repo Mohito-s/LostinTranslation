@@ -73,7 +73,21 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(48, aspect, 0.5, 400);
-    camera.position.set(0, 0, 44);
+
+    const computeLayout = (asp: number) => {
+      const isPortrait = asp < 0.85;
+      if (!isPortrait) {
+        return { camZ: 44, orbY: 0, orbScale: 1.0, bgOffsetY: 0.0 };
+      }
+      // On narrow mobile screens, showcase the orb + rings cleanly in the upper hero window
+      // so the sphere is the unobstructed centerpiece above the title and CTA buttons.
+      const clampedAsp = Math.max(asp, 0.42);
+      const camZ = Math.min(72, Math.max(52, 31 / clampedAsp));
+      return { camZ, orbY: 8.6, orbScale: 0.96, bgOffsetY: 0.22 };
+    };
+
+    const initialLayout = computeLayout(aspect);
+    camera.position.set(0, 0, initialLayout.camZ);
 
     // --------------------------------------------------------
     // 1. Subtle Obsidian + Rose-Gold Ambient Backdrop Shader
@@ -83,6 +97,7 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
       uIntensity: { value: isHero ? 1.0 : 0.3 },
       uMouse: { value: new THREE.Vector2(0, 0) },
       uAspect: { value: aspect },
+      uCenterOffsetY: { value: initialLayout.bgOffsetY },
     };
 
     const bgMaterial = new THREE.ShaderMaterial({
@@ -102,9 +117,10 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
         uniform float uIntensity;
         uniform vec2 uMouse;
         uniform float uAspect;
+        uniform float uCenterOffsetY;
 
         void main() {
-          vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+          vec2 p = (vUv - vec2(0.5, 0.5 + uCenterOffsetY)) * vec2(uAspect, 1.0);
           p -= uMouse * 0.04;
 
           float dist = length(p);
@@ -141,6 +157,8 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     // 2. Central Living Obsidian / Rose-Quartz / Gold 3D Orb
     // --------------------------------------------------------
     const orbGroup = new THREE.Group();
+    orbGroup.position.y = initialLayout.orbY;
+    orbGroup.scale.setScalar(initialLayout.orbScale);
     scene.add(orbGroup);
 
     const orbUniforms = {
@@ -361,10 +379,15 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
       const w = window.innerWidth;
       const h = window.innerHeight;
       const asp = w / h;
+      const layout = computeLayout(asp);
       camera.aspect = asp;
+      camera.position.z = layout.camZ;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      orbGroup.position.y = layout.orbY;
+      orbGroup.scale.setScalar(layout.orbScale);
       bgUniforms.uAspect.value = asp;
+      bgUniforms.uCenterOffsetY.value = layout.bgOffsetY;
     };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
@@ -417,7 +440,7 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
 
       camera.position.x += (mouseSmooth.x * 2.2 - camera.position.x) * 0.04;
       camera.position.y += (mouseSmooth.y * 1.6 - camera.position.y) * 0.04;
-      camera.lookAt(0, 0, 0);
+      camera.lookAt(0, orbGroup.position.y * 0.35, 0);
 
       renderer.render(scene, camera);
     };
