@@ -119,13 +119,13 @@ const report = await lit.auditI18nBatch({
 });
 ```
 
-### Docker и бесплатный деплой демки
+### Docker и Self-Hosting
 
 ```bash
 docker compose up -d
 ```
 
-Готовый мультистейдж `Dockerfile` (non-root user, `HEALTHCHECK` на `/api/health`) можно без правок развернуть на бесплатном тире **Render.com** или **Koyeb** — достаточно задать `SESSION_SECRET` (и опционально `GEMINI_API_KEY`), чтобы получить публичную HTTPS-демку с React UI, песочницей и Swagger `/docs`.
+Мультистейдж `Dockerfile` (non-root user, `HEALTHCHECK` на `/api/health`) готов к деплою на любой контейнерный хостинг (VPS, Render, Fly.io, Koyeb): достаточно задать `SESSION_SECRET` и, при необходимости live-режима, ключ любого провайдера из `.env.example`.
 
 ---
 
