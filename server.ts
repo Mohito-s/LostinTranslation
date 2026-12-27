@@ -124,11 +124,10 @@ export async function createApp() {
       path.join(process.cwd(), 'src/openapi.yaml'),
       path.join(process.cwd(), 'openapi.yaml'),
     ];
-    if (typeof import.meta !== 'undefined' && import.meta.url) {
-      const dir = path.dirname(fileURLToPath(import.meta.url));
-      candidatePaths.push(path.join(dir, 'src/openapi.yaml'));
-      candidatePaths.push(path.join(dir, '../src/openapi.yaml'));
-      candidatePaths.push(path.join(dir, 'openapi.yaml'));
+    if (typeof __dirname !== 'undefined') {
+      candidatePaths.push(path.join(__dirname, 'src/openapi.yaml'));
+      candidatePaths.push(path.join(__dirname, '../src/openapi.yaml'));
+      candidatePaths.push(path.join(__dirname, 'openapi.yaml'));
     }
     const resolvedPath = candidatePaths.find(p => fs.existsSync(p));
     if (resolvedPath) {
@@ -1095,7 +1094,9 @@ async function startServer() {
 
 const isMain =
   (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) ||
-  (Boolean(process.argv[1]) && typeof import.meta !== 'undefined' && Boolean(import.meta.url) && import.meta.url === pathToFileURL(process.argv[1]).href);
+  (process.env.NODE_ENV !== 'test' &&
+    Boolean(process.argv[1]) &&
+    /(?:^|[\\/])server\.(?:ts|js|cjs|mjs)$/.test(process.argv[1]));
 if (isMain) {
   startServer();
 }
