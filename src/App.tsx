@@ -1058,7 +1058,7 @@ export default function App() {
             >
               <div className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
                 {/* Status Chip */}
-                <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-white/95 bg-white/[0.06] border border-white/15 rounded-full px-3.5 py-1 mb-5 backdrop-blur-2xl shadow-xl max-w-[95%]">
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-white/95 bg-black/55 border border-white/15 rounded-full px-3.5 py-1 mb-5 backdrop-blur-2xl shadow-xl max-w-[95%]">
                   <span
                     className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
                       healthInfo?.llm_mode === 'live'
@@ -1086,7 +1086,7 @@ export default function App() {
                   LOST IN TRANSLATION
                 </h1>
 
-                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.07em] sm:tracking-[0.28em] uppercase text-rose-200/80 max-w-full px-2">
+                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.07em] sm:tracking-[0.28em] uppercase text-rose-200/95 max-w-full px-3 py-1 rounded-full bg-black/35 backdrop-blur-md">
                   <span className="text-amber-300 font-bold shrink-0">[</span>
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-pink-200 to-amber-200 font-medium truncate">
                     {lang === 'ru' ? 'ИИ-ШЛЮЗ КУЛЬТУРНОГО СМЫСЛА И СЕМАНТИКИ' : 'AI CULTURAL LINGUISTIC MIDDLEWARE'}
@@ -1095,7 +1095,7 @@ export default function App() {
                 </div>
 
                 {/* Headline */}
-                <p className="text-sm sm:text-lg text-white/90 font-light max-w-xl mx-auto mt-4 leading-relaxed drop-shadow-[0_4px_24px_rgba(0,0,0,0.9)]">
+                <p className="text-sm sm:text-lg text-white font-light max-w-xl mx-auto mt-4 leading-relaxed drop-shadow-[0_2px_14px_rgba(0,0,0,0.98)]">
                   {TRANSLATIONS[lang].heroTitle}{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-300 via-pink-200 to-amber-200 font-normal">
                     {TRANSLATIONS[lang].heroTitleHighlight}
