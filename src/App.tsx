@@ -773,7 +773,7 @@ export default function App() {
           <span className="text-white/20 hidden sm:inline">•</span>
           <span className="text-slate-400 hidden sm:inline">AI Cultural Linguistic Middleware</span>
           <span className="text-white/20 hidden md:inline">•</span>
-          <span className="hidden md:inline text-sky-300 font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-sky-400/10 border border-sky-400/20 font-medium">v1.0.0</span>
+          <span className="hidden md:inline text-amber-200/90 font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-amber-300/10 border border-amber-300/25 font-medium">v1.0.0</span>
         </div>
         <div className="text-slate-400 text-xs hidden lg:block">
           Semantic Precision Gateway & Token Saver for LLMs
@@ -811,15 +811,15 @@ export default function App() {
       <header className="border-b border-white/[0.06] bg-black/15 backdrop-blur-2xl sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
           <div className="flex items-center gap-3 cursor-pointer group" onClick={() => { switchTab('home'); setIsMobileMenuOpen(false); }}>
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-sky-400 via-amber-300 to-emerald-300 p-[1px] flex items-center justify-center shadow-lg shadow-sky-500/20">
-              <div className="w-full h-full rounded-full bg-[#05070c] flex items-center justify-center">
-                <Sparkles size={15} className="text-white" />
+            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-rose-300 via-amber-200 to-rose-400 p-[1px] flex items-center justify-center shadow-lg shadow-rose-500/20">
+              <div className="w-full h-full rounded-full bg-[#050408] flex items-center justify-center">
+                <Sparkles size={15} className="text-amber-100" />
               </div>
             </div>
-            <span className="text-xl font-bold tracking-tight text-white group-hover:text-sky-300 transition-colors font-sans">
+            <span className="text-xl font-bold tracking-tight text-white group-hover:text-rose-200 transition-colors font-sans">
               LostInTranslation
             </span>
-            <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider uppercase text-sky-300 border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 rounded-full shadow-[0_0_10px_rgba(56,189,248,0.15)]">
+            <span className="hidden sm:inline-block text-[10px] font-mono tracking-wider uppercase text-rose-200/90 border border-rose-300/30 bg-rose-400/10 px-2.5 py-0.5 rounded-full shadow-[0_0_10px_rgba(244,114,182,0.15)]">
               INTELLIGENCE
             </span>
           </div>
@@ -899,7 +899,7 @@ export default function App() {
             {user && (
               <div className="flex items-center gap-2 ml-1 mr-1 shrink-0">
                 <span className="text-[11px] font-sans text-slate-300 bg-white/[0.04] border border-white/10 px-3 py-1 rounded-full flex items-center gap-1.5">
-                  <User size={11} className="text-sky-400" />
+                  <User size={11} className="text-amber-300" />
                   {user.email}
                 </span>
                 <button
@@ -914,10 +914,10 @@ export default function App() {
 
             <button
               id="nav-tab-dashboard"
-              className="apple-btn-primary ml-2 px-4 py-1.5 text-xs sm:text-sm font-sans font-medium rounded-full bg-white text-black hover:bg-slate-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-lg tracking-wide whitespace-nowrap shrink-0 border border-white/30"
+              className="ml-2 px-4 py-1.5 text-xs sm:text-sm font-sans font-semibold rounded-full bg-[#fff8f3] text-[#0b0710] hover:bg-rose-50 transition-all flex items-center gap-1.5 cursor-pointer shadow-lg tracking-wide whitespace-nowrap shrink-0 border border-white/40 hover:scale-[1.02] active:scale-[0.97]"
               onClick={() => switchTab('dashboard')}
             >
-              <Sparkles size={13} className="text-sky-500 shrink-0" />
+              <Sparkles size={13} className="text-rose-500 shrink-0" />
               <span>{TRANSLATIONS[lang].navDashboard}</span>
             </button>
           </nav>
@@ -976,7 +976,7 @@ export default function App() {
                     setIsMobileMenuOpen(false);
                   }}
                 >
-                  <Sparkles size={16} className="text-sky-400 shrink-0" />
+                  <Sparkles size={16} className="text-rose-300 shrink-0" />
                   <span>{TRANSLATIONS[lang].navHome}</span>
                 </button>
                 <button
@@ -1027,13 +1027,13 @@ export default function App() {
 
                 <button
                   id="nav-mob-dashboard"
-                  className="apple-btn-primary w-full text-center px-4 py-3.5 text-sm font-sans font-semibold rounded-2xl bg-white text-black hover:bg-slate-100 mt-2 shadow-lg flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
+                  className="w-full text-center px-4 py-3.5 text-sm font-sans font-semibold rounded-2xl bg-[#fff8f3] text-[#0b0710] hover:bg-rose-50 mt-2 shadow-lg flex items-center justify-center gap-2 active:scale-98 cursor-pointer"
                   onClick={() => {
                     switchTab('dashboard');
                     setIsMobileMenuOpen(false);
                   }}
                 >
-                  <Sparkles size={15} className="text-sky-500 shrink-0" />
+                  <Sparkles size={15} className="text-rose-500 shrink-0" />
                   <span>{TRANSLATIONS[lang].navDashboard}</span>
                 </button>
               </div>
@@ -1054,11 +1054,11 @@ export default function App() {
               animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
               exit={{ opacity: 0, y: -8, filter: 'blur(4px)', transition: { duration: 0.15 } }}
               transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              className="flex flex-col items-center justify-center text-center relative pt-32 sm:pt-4 pb-4 px-4 my-auto w-full"
+              className="flex flex-col items-center justify-center text-center relative pt-8 sm:pt-4 pb-4 px-4 my-auto w-full"
             >
               <div className="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center">
                 {/* Status Chip */}
-                <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-white/95 bg-black/55 border border-white/15 rounded-full px-3.5 py-1 mb-5 backdrop-blur-2xl shadow-xl max-w-[95%]">
+                <div className="inline-flex flex-wrap items-center justify-center gap-2 text-xs text-white/95 bg-[#09060d]/45 border border-white/15 rounded-full px-3.5 py-1 mb-5 backdrop-blur-xl shadow-xl max-w-[95%]">
                   <span
                     className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
                       healthInfo?.llm_mode === 'live'
@@ -1082,11 +1082,11 @@ export default function App() {
                 </div>
 
                 {/* Spaced Hero Typography — Rose Quartz & Champagne Gold */}
-                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] xl:text-6xl font-extralight tracking-[0.12em] sm:tracking-[0.18em] md:tracking-[0.22em] pl-[0.12em] sm:pl-[0.18em] md:pl-[0.22em] uppercase text-transparent bg-clip-text bg-gradient-to-r from-rose-100 via-amber-100 to-rose-200 leading-tight drop-shadow-[0_4px_28px_rgba(0,0,0,0.92)] select-none whitespace-nowrap max-w-full">
+                <h1 className="text-[1.45rem] sm:text-4xl md:text-5xl lg:text-[3.25rem] xl:text-6xl font-extralight tracking-[0.11em] sm:tracking-[0.19em] md:tracking-[0.23em] pl-[0.11em] sm:pl-[0.19em] md:pl-[0.23em] uppercase text-transparent bg-clip-text bg-gradient-to-r from-rose-100 via-white to-amber-100 leading-tight drop-shadow-[0_4px_26px_rgba(0,0,0,0.92)] select-none whitespace-nowrap max-w-full">
                   LOST IN TRANSLATION
                 </h1>
 
-                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.07em] sm:tracking-[0.28em] uppercase text-rose-200/95 max-w-full px-3 py-1 rounded-full bg-black/35 backdrop-blur-md">
+                <div className="mt-3 flex items-center justify-center gap-1.5 sm:gap-2.5 text-[10px] sm:text-xs md:text-sm font-mono tracking-[0.07em] sm:tracking-[0.28em] uppercase text-rose-100/90 max-w-full px-2 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)]">
                   <span className="text-amber-300 font-bold shrink-0">[</span>
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-200 via-pink-200 to-amber-200 font-medium truncate">
                     {lang === 'ru' ? 'ИИ-ШЛЮЗ КУЛЬТУРНОГО СМЫСЛА И СЕМАНТИКИ' : 'AI CULTURAL LINGUISTIC MIDDLEWARE'}
@@ -1115,7 +1115,7 @@ export default function App() {
                   <button
                     id="btn-hero-docs"
                     onClick={() => switchTab('docs')}
-                    className="w-full sm:w-auto px-7 py-3 bg-black/40 hover:bg-black/55 text-white font-medium rounded-full border border-white/25 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.55)] hover:border-amber-300/45"
+                    className="w-full sm:w-auto px-7 py-3 bg-white/[0.05] hover:bg-white/[0.11] text-white font-medium rounded-full border border-white/20 backdrop-blur-2xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm shadow-[0_4px_24px_rgba(0,0,0,0.45)] hover:border-amber-200/45"
                   >
                     <BookOpen size={15} className="text-amber-200" />
                     <span>{TRANSLATIONS[lang].heroBtnDocs}</span>
@@ -1144,7 +1144,7 @@ export default function App() {
                 </div>
 
                 {/* Metrics Bar */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-8 py-3.5 px-4 border border-white/15 text-center backdrop-blur-xl bg-black/45 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.55)]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-6 py-3.5 px-4 border border-white/12 text-center backdrop-blur-xl bg-[#09060d]/50 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.50)]">
                   <div>
                     <div className="text-xl font-sans font-bold text-white">15+</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Маркеров культуры' : 'Linguistic markers'}</div>
@@ -1158,7 +1158,7 @@ export default function App() {
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Точность контекста' : 'Context precision'}</div>
                   </div>
                   <div>
-                    <div className="text-xl font-mono font-bold text-cyan-400">-45%</div>
+                    <div className="text-xl font-mono font-bold text-rose-300">-45%</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Расход токенов' : 'Token savings'}</div>
                   </div>
                 </div>
@@ -1177,11 +1177,11 @@ export default function App() {
               className="flex flex-col gap-6 w-full"
             >
               <div className="border-b border-white/10 pb-4">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-sky-300 bg-sky-500/10 px-3 py-1 rounded-full border border-sky-500/20">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-amber-200 bg-amber-300/10 px-3 py-1 rounded-full border border-amber-300/25">
                   LIVE WORKSHOP & TOKEN SAVER
                 </span>
                 <h2 className="text-2xl sm:text-3xl font-sans font-bold text-white flex items-center gap-2 mt-2">
-                  <Sparkles size={22} className="text-sky-400" />
+                  <Sparkles size={22} className="text-rose-300" />
                   {TRANSLATIONS[lang].demoTitle}
                 </h2>
                 <p className="text-sm text-slate-400 font-normal max-w-2xl mt-1">

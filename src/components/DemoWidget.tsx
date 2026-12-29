@@ -535,12 +535,12 @@ ${lossesMd || '_No cultural loss detected._'}
           id="btn-tab-compare"
           className={`flex-1 min-w-fit shrink-0 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-sans font-medium transition-all duration-200 cursor-pointer whitespace-nowrap ${
             activeTab === 'compare' 
-              ? 'bg-white/10 text-white border border-white/25 shadow-[0_0_15px_rgba(56,189,248,0.18)] font-semibold' 
+              ? 'bg-white/10 text-white border border-rose-200/30 shadow-[0_0_18px_rgba(244,114,182,0.18)] font-semibold' 
               : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
           }`}
           onClick={() => setActiveTab('compare')}
         >
-          <GitCompare size={15} className={activeTab === 'compare' ? 'text-sky-400 shrink-0' : 'text-slate-500 shrink-0'} />
+          <GitCompare size={15} className={activeTab === 'compare' ? 'text-rose-300 shrink-0' : 'text-slate-500 shrink-0'} />
           <span>{lang === 'ru' ? 'Культурный QA' : 'Cultural QA'}</span>
           <span className="hidden xl:inline text-[11px] font-mono opacity-60">(/api/compare)</span>
         </button>
@@ -549,12 +549,12 @@ ${lossesMd || '_No cultural loss detected._'}
           id="btn-tab-analyze"
           className={`flex-1 min-w-fit shrink-0 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-sans font-medium transition-all duration-200 cursor-pointer whitespace-nowrap ${
             activeTab === 'analyze' 
-              ? 'bg-white/10 text-white border border-white/25 shadow-[0_0_15px_rgba(56,189,248,0.18)] font-semibold' 
+              ? 'bg-white/10 text-white border border-rose-200/30 shadow-[0_0_18px_rgba(244,114,182,0.18)] font-semibold' 
               : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
           }`}
           onClick={() => setActiveTab('analyze')}
         >
-          <HelpCircle size={15} className={activeTab === 'analyze' ? 'text-sky-400 shrink-0' : 'text-slate-500 shrink-0'} />
+          <HelpCircle size={15} className={activeTab === 'analyze' ? 'text-amber-200 shrink-0' : 'text-slate-500 shrink-0'} />
           <span>{lang === 'ru' ? 'Анализ потерь' : 'Loss Analysis'}</span>
           <span className="hidden xl:inline text-[11px] font-mono opacity-60">(/api/analyze)</span>
         </button>
@@ -563,12 +563,12 @@ ${lossesMd || '_No cultural loss detected._'}
           id="btn-tab-enhance"
           className={`flex-1 min-w-fit shrink-0 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-sans font-medium transition-all duration-200 cursor-pointer whitespace-nowrap ${
             activeTab === 'enhance' 
-              ? 'bg-white/10 text-white border border-white/25 shadow-[0_0_15px_rgba(56,189,248,0.18)] font-semibold' 
+              ? 'bg-white/10 text-white border border-rose-200/30 shadow-[0_0_18px_rgba(244,114,182,0.18)] font-semibold' 
               : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
           }`}
           onClick={() => setActiveTab('enhance')}
         >
-          <Sparkles size={15} className={activeTab === 'enhance' ? 'text-sky-400 shrink-0' : 'text-slate-500 shrink-0'} />
+          <Sparkles size={15} className={activeTab === 'enhance' ? 'text-rose-300 shrink-0' : 'text-slate-500 shrink-0'} />
           <span>{lang === 'ru' ? 'Обогащение' : 'Enrichment'}</span>
           <span className="hidden xl:inline text-[11px] font-mono opacity-60">(/api/enhance)</span>
         </button>
@@ -577,7 +577,7 @@ ${lossesMd || '_No cultural loss detected._'}
           id="btn-tab-tokens"
           className={`flex-1 min-w-fit shrink-0 flex items-center justify-center gap-2 py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-sans font-medium transition-all duration-200 cursor-pointer whitespace-nowrap ${
             activeTab === 'tokens' 
-              ? 'bg-white/10 text-white border border-white/25 shadow-[0_0_15px_rgba(56,189,248,0.18)] font-semibold' 
+              ? 'bg-white/10 text-white border border-emerald-300/30 shadow-[0_0_18px_rgba(52,211,153,0.16)] font-semibold' 
               : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
           }`}
           onClick={() => {
