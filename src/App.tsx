@@ -1021,7 +1021,7 @@ export default function App() {
                     setIsMobileMenuOpen(false);
                   }}
                 >
-                  <Layers size={16} className="text-sky-400 shrink-0" />
+                  <Layers size={16} className="text-amber-300 shrink-0" />
                   <span>{TRANSLATIONS[lang].navIntegrations}</span>
                 </button>
 
@@ -1144,7 +1144,7 @@ export default function App() {
                 </div>
 
                 {/* Metrics Bar */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-6 py-3.5 px-4 border border-white/12 text-center backdrop-blur-xl bg-[#09060d]/50 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.50)]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-6 py-3.5 px-4 border border-white/15 text-center backdrop-blur-xl bg-[#09060d]/70 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.55)]">
                   <div>
                     <div className="text-xl font-sans font-bold text-white">15+</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Маркеров культуры' : 'Linguistic markers'}</div>
@@ -1225,7 +1225,7 @@ export default function App() {
               {!user ? (
                 <div className="frosted-card max-w-[480px] mx-auto w-full my-8 bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-2xl p-6 sm:p-7 shadow-2xl relative overflow-hidden">
                   <div className="text-center mb-6">
-                    <div className="inline-flex p-3 bg-sky-400/10 text-sky-400 rounded-xl mb-3 border border-sky-400/20">
+                    <div className="inline-flex p-3 bg-rose-400/10 text-amber-300 rounded-xl mb-3 border border-rose-300/25">
                       <Users size={22} className="animate-pulse" />
                     </div>
                     <h3 className="text-xl font-sans font-bold text-white">
@@ -1244,7 +1244,7 @@ export default function App() {
                       onClick={() => { setAuthTab('login'); setAuthError(null); }}
                       className={`flex-1 py-2 text-xs font-sans rounded-lg transition-all cursor-pointer ${
                         authTab === 'login' 
-                          ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40 shadow-sm font-semibold' 
+                          ? 'bg-rose-500/20 text-rose-100 border border-rose-300/40 shadow-sm font-semibold' 
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -1254,7 +1254,7 @@ export default function App() {
                       onClick={() => { setAuthTab('register'); setAuthError(null); }}
                       className={`flex-1 py-2 text-xs font-sans rounded-lg transition-all cursor-pointer ${
                         authTab === 'register' 
-                          ? 'bg-sky-500/20 text-sky-200 border border-sky-400/40 shadow-sm font-semibold' 
+                          ? 'bg-rose-500/20 text-rose-100 border border-rose-300/40 shadow-sm font-semibold' 
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -1384,7 +1384,7 @@ export default function App() {
                       id="auth-submit-btn"
                       type="submit"
                       disabled={authLoading}
-                      className="celestial-btn-primary w-full mt-2 py-3 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 font-sans font-bold text-xs rounded-xl transition-all disabled:opacity-50 shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
+                      className="celestial-btn-primary w-full mt-2 py-3 text-rose-50 font-sans font-bold text-xs rounded-xl transition-all disabled:opacity-50  active:scale-98 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {authLoading ? (
                         <RefreshCw size={13} className="animate-spin" />
@@ -1403,7 +1403,7 @@ export default function App() {
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
                 <div>
                   <h2 className="text-2xl font-sans font-bold text-white flex items-center gap-2">
-                    <Database size={22} className="text-sky-400" />
+                    <Database size={22} className="text-amber-300" />
                     {lang === 'ru' ? "Панель разработчика & Ключи" : "Developer Console & Keys"}
                   </h2>
                   <p className="text-sm text-slate-400 leading-none mt-1 font-sans">
@@ -1417,7 +1417,7 @@ export default function App() {
                    id="btn-refresh-stats"
                   onClick={fetchStats}
                   disabled={statsLoading}
-                  className="px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-sky-400/40 text-xs font-sans font-semibold text-slate-200 rounded-xl flex items-center gap-2 transition-all disabled:opacity-55 cursor-pointer backdrop-blur-xl"
+                  className="px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-rose-300/40 text-xs font-sans font-semibold text-slate-200 rounded-xl flex items-center gap-2 transition-all disabled:opacity-55 cursor-pointer backdrop-blur-xl"
                 >
                   <RefreshCw size={13} className={statsLoading ? 'animate-spin' : ''} />
                   {lang === 'ru' ? "Обновить статистику" : "Refresh Analytics"}
@@ -1494,7 +1494,7 @@ export default function App() {
                 {/* 1. Generate API Key form */}
                 <div className="frosted-card lg:col-span-1 bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-2xl h-fit flex flex-col gap-4 shadow-xl">
                   <h3 className="font-sans font-bold text-white text-base flex items-center gap-1.5">
-                    <Plus size={18} className="text-sky-400" />
+                    <Plus size={18} className="text-amber-300" />
                     {lang === 'ru' ? "Выпустить новый API-ключ" : "Issue New API Key"}
                   </h3>
 
@@ -1510,7 +1510,7 @@ export default function App() {
                         value={newKeyName}
                         onChange={(e) => setNewKeyName(e.target.value)}
                         placeholder={lang === 'ru' ? "Например: Production Telegram Bot" : "E.g. Production Telegram Bot"}
-                        className="w-full bg-black/40 border border-white/15 focus:border-sky-400/50 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors duration-200 font-mono"
+                        className="w-full bg-black/40 border border-white/15 focus:border-rose-300/50 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none transition-colors duration-200 font-mono"
                       />
                     </div>
 
@@ -1525,7 +1525,7 @@ export default function App() {
                           onClick={() => setNewKeyTier('free')}
                           className={`py-2 px-3 text-xs font-sans font-semibold rounded-xl border transition-all cursor-pointer ${
                             newKeyTier === 'free'
-                              ? 'bg-sky-400/20 text-sky-300 border-sky-400/40 shadow-sm font-bold'
+                              ? 'bg-rose-400/20 text-rose-200 border-rose-300/40 shadow-sm font-bold'
                               : 'bg-white/[0.04] text-slate-400 border-white/10 hover:text-white'
                           }`}
                         >
@@ -1550,7 +1550,7 @@ export default function App() {
                       id="btn-submit-key-generation"
                       type="submit"
                       disabled={keyGenerationLoading || !newKeyName.trim()}
-                      className="celestial-btn-primary w-full py-2.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 font-sans font-bold text-xs rounded-xl transition-all disabled:opacity-45 shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="celestial-btn-primary w-full py-2.5 text-rose-50 font-sans font-bold text-xs rounded-xl transition-all disabled:opacity-45  active:scale-98 flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       {keyGenerationLoading ? (
                         <RefreshCw size={12} className="animate-spin" />
@@ -1616,7 +1616,7 @@ export default function App() {
                 {/* 2. List of active/revoked keys */}
                 <div className="frosted-card lg:col-span-2 bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-2xl flex flex-col gap-4 shadow-xl">
                   <h3 className="font-sans font-bold text-white text-base flex items-center gap-1.5">
-                    <Settings size={18} className="text-sky-400" />
+                    <Settings size={18} className="text-amber-300" />
                     {lang === 'ru' ? "Список ваших API-ключей" : "Your API Access Tokens"}
                   </h3>
 

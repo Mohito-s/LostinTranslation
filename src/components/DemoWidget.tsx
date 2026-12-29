@@ -500,7 +500,7 @@ ${lossesMd || '_No cultural loss detected._'}
   const getScoreColor = (score: number | null) => {
     if (score === null) return { bg: 'bg-slate-800', text: 'text-slate-300', border: 'border-slate-700' };
     if (score >= 90) return { bg: 'bg-emerald-500/10', text: 'text-emerald-400', border: 'border-emerald-500/30' };
-    if (score >= 70) return { bg: 'bg-sky-500/10', text: 'text-sky-400', border: 'border-sky-500/30' };
+    if (score >= 70) return { bg: 'bg-amber-500/10', text: 'text-amber-300', border: 'border-amber-400/30' };
     if (score >= 50) return { bg: 'bg-amber-400/10', text: 'text-amber-300', border: 'border-amber-400/30' };
     return { bg: 'bg-rose-500/10', text: 'text-rose-400', border: 'border-rose-500/30' };
   };
@@ -521,7 +521,7 @@ ${lossesMd || '_No cultural loss detected._'}
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-400/15 text-rose-200 border border-amber-400/30">
         <Info size={10} /> LOW SHIFT
       </span>
     );
@@ -598,10 +598,10 @@ ${lossesMd || '_No cultural loss detected._'}
         <div className="mb-6">
           <div className="flex items-center justify-between mb-2.5">
             <h3 className="text-xs font-sans font-medium text-slate-300 flex items-center gap-1.5">
-              <Sparkles size={13} className="text-sky-400" />
+              <Sparkles size={13} className="text-amber-300" />
               {t[lang].presetsLabel}
             </h3>
-            <span className="text-[11px] text-sky-400/80 font-mono">1-click preset</span>
+            <span className="text-[11px] text-amber-200/80 font-mono">1-click preset</span>
           </div>
 
           {activeTab === 'tokens' ? (
@@ -610,21 +610,21 @@ ${lossesMd || '_No cultural loss detected._'}
                 <button
                   key={i}
                   id={`btn-token-example-${i}`}
-                  className="text-left p-3 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-sky-400/40 rounded-xl transition-all duration-200 group text-xs cursor-pointer shadow-sm flex flex-col justify-between"
+                  className="text-left p-3 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-rose-300/40 rounded-xl transition-all duration-200 group text-xs cursor-pointer shadow-sm flex flex-col justify-between"
                   onClick={() => {
                     setTokensPromptVal(ex.prompt);
                     handleOptimizeTokens(ex.prompt);
                   }}
                 >
                   <div>
-                    <span className="font-mono text-[9px] font-bold text-sky-300 bg-sky-400/15 px-1.5 py-0.5 rounded border border-sky-400/30 uppercase mb-1 inline-block">
+                    <span className="font-mono text-[9px] font-bold text-rose-200 bg-rose-400/15 px-1.5 py-0.5 rounded border border-rose-300/30 uppercase mb-1 inline-block">
                       {ex.category}
                     </span>
                     <div className="font-sans text-slate-200 text-xs line-clamp-2">
                       «{ex.prompt}»
                     </div>
                   </div>
-                  <div className="text-[10px] text-sky-300 font-mono flex items-center gap-1 mt-2 group-hover:text-white">
+                  <div className="text-[10px] text-rose-200 font-mono flex items-center gap-1 mt-2 group-hover:text-white">
                     <span>⚡ Тест экономии</span>
                     <ArrowRight size={10} />
                   </div>
@@ -637,15 +637,15 @@ ${lossesMd || '_No cultural loss detected._'}
                 <button
                   key={i}
                   id={`btn-example-${i}`}
-                  className="text-left p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-sky-400/40 rounded-xl transition-all duration-200 group text-xs cursor-pointer shadow-sm flex flex-col justify-between overflow-hidden"
+                  className="text-left p-2.5 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-rose-300/40 rounded-xl transition-all duration-200 group text-xs cursor-pointer shadow-sm flex flex-col justify-between overflow-hidden"
                   onClick={() => selectExample(ex)}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="font-mono text-[9px] font-bold text-sky-300 bg-sky-400/15 px-1.5 py-0.5 rounded border border-sky-400/30 uppercase">
+                      <span className="font-mono text-[9px] font-bold text-rose-200 bg-rose-400/15 px-1.5 py-0.5 rounded border border-rose-300/30 uppercase">
                         {ex.lang}
                       </span>
-                      <ChevronRight size={12} className="opacity-0 group-hover:opacity-100 text-sky-400 transform translate-x-0 group-hover:translate-x-0.5 transition-all duration-200" />
+                      <ChevronRight size={12} className="opacity-0 group-hover:opacity-100 text-amber-300 transform translate-x-0 group-hover:translate-x-0.5 transition-all duration-200" />
                     </div>
                     <div className="font-sans font-bold text-white truncate">
                       «{ex.text}»
@@ -723,12 +723,12 @@ ${lossesMd || '_No cultural loss detected._'}
                   id="btn-trigger-compare"
                   disabled={compareLoading || !compareSourceVal.trim() || !compareTargetVal.trim()}
                   onClick={() => handleCompare()}
-                  className="celestial-btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 tracking-wide cursor-pointer disabled:opacity-40 shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98 transition-all"
+                  className="celestial-btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold text-rose-50 tracking-wide cursor-pointer disabled:opacity-40  active:scale-98 transition-all"
                 >
                   {compareLoading ? (
-                    <RefreshCw size={14} className="animate-spin text-sky-200" />
+                    <RefreshCw size={14} className="animate-spin text-amber-200" />
                   ) : (
-                    <Scale size={14} className="text-sky-200" />
+                    <Scale size={14} className="text-amber-200" />
                   )}
                   {t[lang].btnCompare}
                 </button>
@@ -747,8 +747,8 @@ ${lossesMd || '_No cultural loss detected._'}
               {/* Loading State */}
               {compareLoading && (
                 <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
-                  <RefreshCw className="animate-spin text-sky-400" size={32} />
-                  <p className="text-sm font-medium animate-pulse font-sans text-sky-300">
+                  <RefreshCw className="animate-spin text-amber-300" size={32} />
+                  <p className="text-sm font-medium animate-pulse font-sans text-rose-200">
                     {t[lang].loadingCompare}
                   </p>
                 </div>
@@ -805,19 +805,19 @@ ${lossesMd || '_No cultural loss detected._'}
 
                       <button
                         onClick={() => handleExportCompare('md')}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 hover:text-white rounded-xl border border-sky-400/25 text-xs font-sans font-medium transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-2 bg-rose-400/10 hover:bg-rose-400/20 text-amber-200 hover:text-white rounded-xl border border-rose-300/25 text-xs font-sans font-medium transition-all cursor-pointer"
                         title={lang === 'ru' ? "Скачать отчёт в Markdown" : "Download Markdown report"}
                       >
-                        <Download size={13} className="text-sky-300" />
+                        <Download size={13} className="text-rose-200" />
                         <span>.MD</span>
                       </button>
 
                       <button
                         onClick={() => handleExportCompare('json')}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 hover:text-white rounded-xl border border-sky-400/25 text-xs font-sans font-medium transition-all cursor-pointer"
+                        className="flex items-center gap-1.5 px-3 py-2 bg-rose-400/10 hover:bg-rose-400/20 text-amber-200 hover:text-white rounded-xl border border-rose-300/25 text-xs font-sans font-medium transition-all cursor-pointer"
                         title={lang === 'ru' ? "Скачать данные в JSON" : "Download JSON data"}
                       >
-                        <Download size={13} className="text-sky-300" />
+                        <Download size={13} className="text-rose-200" />
                         <span>.JSON</span>
                       </button>
                     </div>
@@ -918,12 +918,12 @@ ${lossesMd || '_No cultural loss detected._'}
                       id="btn-trigger-analyze"
                       disabled={analyzeLoading || !analyzeTextVal.trim()}
                       onClick={() => handleAnalyze()}
-                      className="celestial-btn-primary flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-sans font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 tracking-wide cursor-pointer disabled:opacity-40 shadow-[0_0_15px_rgba(56,189,248,0.25)] hover:shadow-[0_0_20px_rgba(56,189,248,0.4)] active:scale-98 transition-all"
+                      className="celestial-btn-primary flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-sans font-bold text-rose-50 tracking-wide cursor-pointer disabled:opacity-40  active:scale-98 transition-all"
                     >
                       {analyzeLoading ? (
-                        <RefreshCw size={13} className="animate-spin text-sky-200" />
+                        <RefreshCw size={13} className="animate-spin text-amber-200" />
                       ) : (
-                        <Play size={13} className="text-sky-200" />
+                        <Play size={13} className="text-amber-200" />
                       )}
                       {t[lang].btnAnalyze}
                     </button>
@@ -944,8 +944,8 @@ ${lossesMd || '_No cultural loss detected._'}
               {/* Loading */}
               {analyzeLoading && (
                 <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
-                  <RefreshCw className="animate-spin text-sky-400" size={32} />
-                  <p className="text-sm font-medium animate-pulse font-sans text-sky-300">
+                  <RefreshCw className="animate-spin text-amber-300" size={32} />
+                  <p className="text-sm font-medium animate-pulse font-sans text-rose-200">
                     {t[lang].loadingScanner}
                   </p>
                 </div>
@@ -985,18 +985,18 @@ ${lossesMd || '_No cultural loss detected._'}
                       <div className="flex flex-col gap-1.5">
                         <button
                           onClick={() => handleExportAnalyze('md')}
-                          className="flex items-center gap-1.5 px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 hover:text-white rounded-lg border border-sky-400/25 text-[11px] font-sans font-medium transition-all cursor-pointer"
+                          className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-400/10 hover:bg-rose-400/20 text-amber-200 hover:text-white rounded-lg border border-rose-300/25 text-[11px] font-sans font-medium transition-all cursor-pointer"
                           title={lang === 'ru' ? "Скачать отчёт в Markdown" : "Download Markdown report"}
                         >
-                          <Download size={11} className="text-sky-300" />
+                          <Download size={11} className="text-rose-200" />
                           <span>.MD</span>
                         </button>
                         <button
                           onClick={() => handleExportAnalyze('json')}
-                          className="flex items-center gap-1.5 px-2.5 py-1 bg-sky-500/10 hover:bg-sky-500/20 text-sky-200 hover:text-white rounded-lg border border-sky-400/25 text-[11px] font-sans font-medium transition-all cursor-pointer"
+                          className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-400/10 hover:bg-rose-400/20 text-amber-200 hover:text-white rounded-lg border border-rose-300/25 text-[11px] font-sans font-medium transition-all cursor-pointer"
                           title={lang === 'ru' ? "Скачать данные в JSON" : "Download JSON data"}
                         >
-                          <Download size={11} className="text-sky-300" />
+                          <Download size={11} className="text-rose-200" />
                           <span>.JSON</span>
                         </button>
                       </div>
@@ -1078,7 +1078,7 @@ ${lossesMd || '_No cultural loss detected._'}
                   onChange={(e) => setEnhanceTextVal(e.target.value)}
                   rows={3}
                   placeholder={t[lang].inputEnhanceTextPlaceholder}
-                  className="w-full bg-black/40 border border-white/15 focus:border-sky-400/50 focus:ring-1 focus:ring-sky-400/30 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-colors duration-200 text-sm resize-none font-sans"
+                  className="w-full bg-black/40 border border-white/15 focus:border-rose-300/50 focus:ring-1 focus:ring-rose-300/30 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none transition-colors duration-200 text-sm resize-none font-sans"
                 />
               </div>
 
@@ -1087,12 +1087,12 @@ ${lossesMd || '_No cultural loss detected._'}
                   id="btn-trigger-enhance"
                   disabled={enhanceLoading || !enhancePromptVal.trim() || !enhanceTextVal.trim()}
                   onClick={handleEnhance}
-                  className="celestial-btn-primary flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 tracking-wide cursor-pointer disabled:opacity-40 shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98 transition-all"
+                  className="celestial-btn-primary flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold text-rose-50 tracking-wide cursor-pointer disabled:opacity-40  active:scale-98 transition-all"
                 >
                   {enhanceLoading ? (
-                    <RefreshCw size={14} className="animate-spin text-sky-200" />
+                    <RefreshCw size={14} className="animate-spin text-amber-200" />
                   ) : (
-                    <Sparkles size={14} className="text-sky-200" />
+                    <Sparkles size={14} className="text-amber-200" />
                   )}
                   {t[lang].btnEnhance}
                 </button>
@@ -1111,8 +1111,8 @@ ${lossesMd || '_No cultural loss detected._'}
               {/* Loading */}
               {enhanceLoading && (
                 <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
-                  <RefreshCw className="animate-spin text-sky-400" size={32} />
-                  <p className="text-sm font-medium animate-pulse font-sans text-sky-300">
+                  <RefreshCw className="animate-spin text-amber-300" size={32} />
+                  <p className="text-sm font-medium animate-pulse font-sans text-rose-200">
                     {t[lang].loadingEnricher}
                   </p>
                 </div>
@@ -1212,7 +1212,7 @@ ${lossesMd || '_No cultural loss detected._'}
                     <select
                       value={tokensTargetLang}
                       onChange={(e) => setTokensTargetLang(e.target.value)}
-                      className="bg-black/60 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-sky-400"
+                      className="bg-black/60 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-rose-300"
                     >
                       <option value="Russian">Русский (Russian)</option>
                       <option value="English">English</option>
@@ -1225,12 +1225,12 @@ ${lossesMd || '_No cultural loss detected._'}
                     id="btn-trigger-optimize-tokens"
                     disabled={tokensLoading || !tokensPromptVal.trim()}
                     onClick={() => handleOptimizeTokens()}
-                    className="celestial-btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 tracking-wide cursor-pointer disabled:opacity-40 shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98 transition-all"
+                    className="celestial-btn-primary w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-xs font-sans font-bold text-rose-50 tracking-wide cursor-pointer disabled:opacity-40  active:scale-98 transition-all"
                   >
                     {tokensLoading ? (
-                      <RefreshCw size={14} className="animate-spin text-sky-200" />
+                      <RefreshCw size={14} className="animate-spin text-amber-200" />
                     ) : (
-                      <Zap size={14} className="text-sky-200" />
+                      <Zap size={14} className="text-amber-200" />
                     )}
                     <span>{t[lang].btnOptimizeTokens}</span>
                   </button>
@@ -1250,8 +1250,8 @@ ${lossesMd || '_No cultural loss detected._'}
               {/* Loading */}
               {tokensLoading && (
                 <div className="flex flex-col items-center justify-center py-12 gap-3 text-slate-400">
-                  <RefreshCw className="animate-spin text-sky-400" size={32} />
-                  <p className="text-sm font-medium animate-pulse font-sans text-sky-300">
+                  <RefreshCw className="animate-spin text-amber-300" size={32} />
+                  <p className="text-sm font-medium animate-pulse font-sans text-rose-200">
                     {t[lang].loadingOptimizer}
                   </p>
                 </div>
@@ -1383,9 +1383,9 @@ ${lossesMd || '_No cultural loss detected._'}
                       </span>
                       <button
                         onClick={handleCopyTokensPrompt}
-                        className="celestial-btn-primary flex items-center gap-1.5 text-xs text-sky-100 bg-sky-500/20 hover:bg-sky-500/30 px-3 py-1.5 rounded-lg border border-sky-400/30 cursor-pointer transition-all shadow-[0_0_15px_rgba(56,189,248,0.2)] font-sans"
+                        className="celestial-btn-primary flex items-center gap-1.5 text-xs text-rose-50 bg-rose-400/20 hover:bg-rose-400/30 px-3 py-1.5 rounded-lg border border-rose-300/30 cursor-pointer transition-all  font-sans"
                       >
-                        {copiedTokensPrompt ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-sky-300" />}
+                        {copiedTokensPrompt ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} className="text-rose-200" />}
                         {copiedTokensPrompt ? t[lang].btnCopied : t[lang].btnCopyOptimized}
                       </button>
                     </div>
