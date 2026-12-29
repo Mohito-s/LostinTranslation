@@ -31,17 +31,25 @@ function createProceduralSparkTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+const MAX_PHYSICAL_PIXELS = 4_500_000;
+
+function calcDpr(w: number, h: number): number {
+  const raw = window.devicePixelRatio || 1;
+  const capped = Math.min(raw, 2.0);
+  const budget = Math.sqrt(MAX_PHYSICAL_PIXELS / Math.max(w * h, 1));
+  return Math.min(capped, budget);
+}
+
 /**
- * Original 100% procedural, GPU-optimized Volumetric Schoen-Gyroid SDF Raymarching canvas
- * for LostInTranslation.
+ * Original 100% procedural "Obsidian Semantic Lens" WebGL canvas for LostInTranslation.
  *
- * Key engineering & visual features:
- * - Analytical ray-sphere bounding skip on Hero: 0 raymarching steps outside the orb (~70% pixels skipped).
- * - Sculpted dark-obsidian Schoen Gyroid 3D architecture with real surface normals, Ambient Occlusion
- *   shadows, rose-quartz Fresnel speculars, and a warm champagne-gold luminous core glowing through
- *   the carved cavities from inside.
- * - Smooth dissolve transition (`uMorph: 1.0 -> 0.0`) on inner tabs into a low-key, velvet-dark
- *   rose-gold silk backdrop (high text legibility + adaptive 30fps throttle to keep GPU silent).
+ * - Hero (`isHero = true`): intact smoked-obsidian optical crystal sphere (IOR 1.465) with
+ *   analytical sub-pixel edge anti-aliasing, studio softbox reflection, dual blush-rose &
+ *   champagne-gold Fresnel rims, and two living self-shadowing 3D silk caustic streams
+ *   weaving inside the glass mantle around a calm dark center pocket for Hero typography.
+ * - Inner tabs (`isHero = false`): the crystal shell melts & expands smoothly while the
+ *   inner rose-gold silk aurora unwraps across the velvet obsidian backdrop with zero
+ *   raymarch loop overhead once settled.
  */
 export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
   className = '',
@@ -64,31 +72,25 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
         canvas,
         alpha: false,
         antialias: false,
-        powerPreference: 'default',
+        powerPreference: 'low-power',
       });
     } catch {
       return;
     }
 
-    const calcDpr = (w: number) => {
-      const raw = window.devicePixelRatio || 1;
-      // Keep shader fragment load silent & cool on HiDPI / 2K / 4K monitors
-      return Math.min(raw, w > 1440 ? 0.85 : 1.0);
-    };
-
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const aspect = width / height;
+    const aspect = width / Math.max(height, 1);
 
+    renderer.setPixelRatio(calcDpr(width, height));
     renderer.setSize(width, height);
-    renderer.setPixelRatio(calcDpr(width));
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(65, aspect, 0.5, 400);
     camera.position.set(0, 0, 50);
 
     // =========================================================================
-    // GPU-OPTIMIZED SHADOWED OBSIDIAN GYROID + INNER LUMINOUS CORE SHADER
+    // OBSIDIAN SEMANTIC LENS — REFRACTIVE CRYSTAL & LIVING 3D SILK CAUSTICS
     // =========================================================================
     const vertexShader = `
       varying vec2 vUv;
@@ -105,8 +107,8 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
       uniform float uTime;
       uniform vec2 uResolution;
       uniform vec2 uMouse;
-      uniform float uMorph;     // 1.0 = Sculpted Shadowed Gyroid Orb, 0.0 = Dissolved dark veil
-      uniform float uClickWave; // Decaying impulse on click/tap
+      uniform float uMorph;     // 1.0 = Hero Crystal Lens, 0.0 = Unwrapped Inner-Tab Silk
+      uniform float uClickWave; // Decaying resonance impulse on pointer click/tap
 
       mat2 rot2(float a) {
         float c = cos(a);
@@ -114,289 +116,266 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
         return mat2(c, -s, s, c);
       }
 
-      // Fast analytical 2D value noise (zero external textures)
-      float hash21(vec2 p) {
-        p = fract(p * vec2(234.34, 435.345));
-        p += dot(p, p + 34.23);
-        return fract(p.x * p.y);
-      }
-
-      float vnoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
-          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
-      // Lightweight single-pass domain-warped silk fBm (3x faster than dual-pass)
-      float silkBackdrop(vec2 p, float t) {
-        vec2 q = vec2(
-          vnoise(p * 1.35 + vec2(t * 0.09, -t * 0.06)),
-          vnoise(p * 1.35 + vec2(-t * 0.07, t * 0.10) + vec2(4.1, 2.7))
-        );
-        return vnoise(p * 1.9 + 2.1 * q + vec2(t * 0.05, -t * 0.04));
-      }
-
-      // Analytical ray-sphere intersection: skips empty cosmic pixels at zero cost
-      vec2 intersectSphere(vec3 ro, vec3 rd, float rad) {
-        float b = dot(ro, rd);
-        float c = dot(ro, ro) - rad * rad;
-        float h = b * b - c;
-        if (h < 0.0) return vec2(-1.0);
-        h = sqrt(h);
-        return vec2(-b - h, -b + h);
-      }
-
-      // Schoen Gyroid triply-periodic minimal surface
-      float gyroid(vec3 p) {
-        return dot(sin(p), cos(p.yzx));
-      }
-
-      // Sculpted hollow Obsidian Gyroid Orb (uMorph=1) -> Dissolved spatial ribbons (uMorph=0)
-      float mapGyroid(vec3 p, float t, float morph) {
-        float dissolve = 1.0 - morph;
-
-        // Bold, legible 3D sculptural arches that breathe slowly
-        float breath = 0.5 + 0.5 * sin(t * 0.20);
-        float freq = mix(2.05, 3.85 + breath * 1.65, morph);
-
-        vec3 q = p;
-        if (dissolve > 0.005) {
-          q.xz *= rot2(dissolve * p.y * 1.05 + t * 0.18 * dissolve);
-          q += dissolve * vec3(
-            sin(p.y * 1.6 + t * 0.45),
-            cos(p.z * 1.6 - t * 0.38),
-            sin(p.x * 1.6 + t * 0.32)
-          ) * 0.48;
-        }
-
-        // Primary bold sculptural gyroid + subtle carved flute detail
-        vec3 drift = vec3(0.0, t * 0.22, -t * 0.15);
-        float g1 = abs(gyroid(q * freq + drift)) / freq;
-        float g2 = abs(gyroid(q * (freq * 2.0) - drift * 1.3)) / (freq * 2.0);
-        float lattice = g1 - g2 * 0.16;
-
-        // Substantial dark-obsidian 3D ribs on Hero so figures & shadows read clearly
-        float wallThickness = mix(0.014, 0.068 - breath * 0.010, morph);
-        float dLattice = lattice - wallThickness;
-
-        float sphereRadius = mix(3.9, 1.0 + 0.015 * sin(t * 0.7), morph);
-        float dSphere = length(p) - sphereRadius;
-
-        // Hollow luminous center chamber so inner core light shines out through the carved arches
-        float innerChamber = 0.34 * morph - length(p);
-        float carvedOrb = max(max(dSphere, dLattice), innerChamber);
-
-        if (morph > 0.96) {
-          return carvedOrb;
-        }
-
-        float ribbonShell = abs(length(p) - (1.85 + 0.35 * sin(t * 0.22))) - 1.45;
-        float shatteredField = max(ribbonShell, dLattice);
-        return mix(shatteredField, carvedOrb, smoothstep(0.04, 0.90, morph));
-      }
-
-      // Tetrahedron gradient normal for crisp 3D shadows & specular highlights
-      vec3 calcNormal(vec3 p, float t, float morph) {
-        const float e = 0.004;
-        vec2 k = vec2(1.0, -1.0);
-        return normalize(
-          k.xyy * mapGyroid(p + k.xyy * e, t, morph) +
-          k.yyx * mapGyroid(p + k.yyx * e, t, morph) +
-          k.yxy * mapGyroid(p + k.yxy * e, t, morph) +
-          k.xxx * mapGyroid(p + k.xxx * e, t, morph)
-        );
-      }
-
-      // Lightweight 2-sample Ambient Occlusion for deep sculptural shadows inside tunnels
-      float calcAO(vec3 pos, vec3 nor, float t, float morph) {
-        float occ = 0.0;
-        float d1 = mapGyroid(pos + nor * 0.055, t, morph);
-        float d2 = mapGyroid(pos + nor * 0.145, t, morph);
-        occ += max(0.0, 0.055 - d1) * 5.2;
-        occ += max(0.0, 0.145 - d2) * 2.4;
-        return clamp(1.0 - occ, 0.12, 1.0);
-      }
-
       void main() {
+        float minDim = max(min(uResolution.x, uResolution.y), 1.0);
         float aspect = uResolution.x / max(uResolution.y, 1.0);
         bool isPortrait = aspect < 0.82;
 
-        vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution.xy) / min(uResolution.x, uResolution.y);
+        float m = clamp(uMorph, 0.0, 1.0);
+        float mSmooth = smoothstep(0.0, 1.0, m);
+        float shellStrength = smoothstep(0.10, 0.95, m);
+
+        // Aspect-normalized coordinates with balanced vertical framing
+        vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution.xy) / minDim;
         if (isPortrait) {
-          uv.y -= 0.16 * uMorph;
+          uv.y += 0.02 * mSmooth;
         } else {
-          uv.y += 0.035 * uMorph;
+          uv.y += 0.025 * mSmooth;
         }
 
         vec2 mouseN = uMouse / max(uResolution.xy, vec2(1.0));
-        vec2 bgUv = uv * (isPortrait ? 1.2 : 1.0) - mouseN * 0.10;
 
-        // 1. Deep Obsidian Velvet Backdrop (dark & calm for effortless text legibility)
-        float silk = silkBackdrop(bgUv * 1.4, uTime);
-        float silkMask = smoothstep(0.32, 0.95, silk);
+        // Interleaved Gradient Noise (IGN): kills volumetric slicing & 8-bit dark banding
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
-        vec3 obsidianBase = vec3(0.015, 0.011, 0.020);
-        vec3 silkRose     = vec3(0.14, 0.038, 0.085);
-        vec3 silkGold     = vec3(0.12, 0.068, 0.022);
-        vec3 bgCol = obsidianBase + mix(silkRose, silkGold, silk) * silkMask * mix(0.45, 0.35, uMorph);
+        // 1. Fast Analytical Velvet Obsidian Backdrop (zero noise loops on empty sky)
+        vec2 bgUv = uv - mouseN * 0.08;
+        float distC = length(bgUv);
+        float auroraWaveA = 0.5 + 0.5 * sin(bgUv.x * 2.4 + bgUv.y * 1.7 + uTime * 0.14);
+        float auroraWaveB = 0.5 + 0.5 * cos(bgUv.x * 1.8 - bgUv.y * 2.3 - uTime * 0.11);
+        float auroraMask = smoothstep(1.35, 0.12, distC) * (0.45 * auroraWaveA + 0.55 * auroraWaveB);
 
-        float distFromCenter = length(uv);
-        bgCol *= 0.38 + 0.62 * smoothstep(1.55, 0.08, distFromCenter);
+        vec3 obsidianBase = vec3(0.014, 0.010, 0.019);
+        vec3 velvetRose   = vec3(0.09, 0.026, 0.056);
+        vec3 velvetGold   = vec3(0.08, 0.046, 0.016);
+        vec3 bgCol = obsidianBase + mix(velvetRose, velvetGold, auroraWaveB) * auroraMask * mix(0.65, 0.55, mSmooth);
+        bgCol *= 0.42 + 0.58 * smoothstep(1.50, 0.10, distC);
 
-        // 2. Camera & Ray Setup
-        float fovScale = isPortrait ? 1.22 : 1.0;
-        vec3 rd = normalize(vec3(uv * fovScale, -1.36));
-
-        float heroCamDist = isPortrait ? 2.86 : 3.22;
-        float camDist = mix(0.95, heroCamDist, smoothstep(0.0, 1.0, uMorph));
-        camDist += sin(uTime * 0.30) * 0.05 * uMorph;
-
-        vec3 ro = vec3(-mouseN.x * 0.28, mouseN.y * 0.20, camDist);
-
-        float rotY = uTime * 0.17 + mouseN.x * 0.65;
-        float rotX = uTime * 0.10 - mouseN.y * 0.44;
-        rd.xz *= rot2(rotY);
-        ro.xz *= rot2(rotY);
-        rd.yz *= rot2(rotX);
-        ro.yz *= rot2(rotX);
-
-        vec3 orbCol = vec3(0.0);
-        float orbAlpha = 0.0;
-
-        // 3A. HERO PATH: Analytical Bounding-Sphere Skip + Shadowed 3D Sculpture + Inner Core Glow
-        if (uMorph > 0.92) {
-          vec2 bounds = intersectSphere(ro, rd, 1.05);
-          if (bounds.y > 0.0) {
-            float tRay = max(0.0, bounds.x);
-            float tMax = bounds.y;
-            bool hit = false;
-            vec3 hitPos = vec3(0.0);
-            vec3 innerGlow = vec3(0.0);
-
-            // Only 40 steps strictly inside the sphere!
-            for (int i = 0; i < 40; i++) {
-              vec3 p = ro + rd * tRay;
-              float d = mapGyroid(p, uTime, uMorph);
-
-              // Warm pulsing rose-gold core light radiating from inside the hollow center
-              float r = length(p);
-              float coreDensity = exp(-r * r * 3.8);
-              float cavityShimmer = exp(-max(d, 0.0) * 18.0);
-
-              vec3 coreTint = mix(
-                vec3(0.98, 0.50, 0.72), // soft rose quartz
-                vec3(1.00, 0.76, 0.32), // champagne gold heart
-                clamp(1.15 - r * 0.95, 0.0, 1.0)
-              );
-
-              innerGlow += coreTint * (coreDensity * 0.068 + cavityShimmer * coreDensity * 0.045);
-
-              if (d < 0.0035) {
-                hit = true;
-                hitPos = p;
-                break;
-              }
-
-              tRay += max(d * 0.72, 0.018);
-              if (tRay > tMax) break;
-            }
-
-            // Subtle dark obsidian sphere volume behind internal glow
-            orbCol = innerGlow * 0.92;
-            orbAlpha = clamp(length(innerGlow) * 0.9, 0.0, 0.85);
-
-            if (hit) {
-              vec3 n = calcNormal(hitPos, uTime, uMorph);
-              float ao = calcAO(hitPos, n, uTime, uMorph);
-              vec3 viewDir = -rd;
-              float rHit = length(hitPos);
-
-              // Deep sculpted obsidian material so 3D shapes and shadows stand out vividly
-              vec3 obsidianAlbedo = vec3(0.045, 0.024, 0.042);
-
-              // Key light (warm champagne top-right) + Rim fill (blush rose bottom-left)
-              vec3 keyDir = normalize(vec3(0.68, 0.74, 0.52));
-              vec3 fillDir = normalize(vec3(-0.78, -0.35, 0.45));
-              float diffKey = max(dot(n, keyDir), 0.0);
-              float diffFill = max(dot(n, fillDir), 0.0);
-
-              // Specular highlights along carved ridges
-              vec3 halfKey = normalize(keyDir + viewDir);
-              vec3 halfFill = normalize(fillDir + viewDir);
-              float specKey = pow(max(dot(n, halfKey), 0.0), 32.0);
-              float specFill = pow(max(dot(n, halfFill), 0.0), 18.0);
-
-              // Fresnel rim catching delicate rose-quartz & champagne gold
-              float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.8);
-
-              // INTERNAL CORE BACKLIGHT: faces pointing inward catch warm golden-rose glow from inside the orb!
-              vec3 toCenter = normalize(-hitPos + vec3(0.0001));
-              float internalLight = (0.35 + 0.65 * max(dot(n, toCenter), 0.0)) * exp(-rHit * rHit * 2.1);
-
-              // Soft shadow modulation from AO
-              vec3 litSurface = obsidianAlbedo * (0.28 + 0.72 * ao);
-              litSurface += vec3(0.82, 0.56, 0.30) * diffKey * ao * 0.34;
-              litSurface += vec3(0.76, 0.30, 0.52) * diffFill * ao * 0.24;
-
-              // Warm light glowing out from inside the sphere onto inner arch walls
-              vec3 coreBackCol = mix(vec3(0.96, 0.48, 0.70), vec3(1.0, 0.78, 0.34), clamp(1.1 - rHit, 0.0, 1.0));
-              litSurface += coreBackCol * internalLight * (0.45 + 0.55 * ao) * 0.72;
-
-              // Glossy champagne & rose-quartz ridge highlights
-              litSurface += vec3(1.00, 0.86, 0.58) * specKey * ao * 0.62;
-              litSurface += vec3(0.98, 0.58, 0.78) * specFill * ao * 0.36;
-              litSurface += mix(vec3(0.96, 0.50, 0.72), vec3(1.00, 0.80, 0.40), fresnel) * fresnel * 0.48;
-
-              // Interactive golden click shockwave ripple
-              if (uClickWave > 0.001) {
-                float shock = exp(-abs(rHit - (1.05 - uClickWave * 1.05)) * 14.0) * uClickWave;
-                litSurface += vec3(1.0, 0.86, 0.58) * shock * 1.1;
-              }
-
-              // Combine solid shadowed 3D sculpture with luminous inner mist in front of it
-              orbCol = litSurface + innerGlow * 0.58;
-              orbAlpha = 1.0;
-            }
-          }
-        } else {
-          // 3B. DISSOLVE & INNER TABS PATH: Lightweight 24-step flowing rose-gold silk ribbons
-          float tRay = 0.25;
-          vec3 ribbonAccum = vec3(0.0);
-          float ribbonIntensity = mix(0.24, 0.72, uMorph);
-
-          for (int i = 0; i < 24; i++) {
-            vec3 p = ro + rd * tRay;
-            float d = mapGyroid(p, uTime, uMorph);
-
-            float ridge = exp(-abs(d) * mix(16.0, 32.0, uMorph));
-            float wave = 0.5 + 0.5 * sin(length(p) * 3.8 - uTime * 0.6 + p.x * 1.8);
-            vec3 ribbonTint = mix(vec3(0.72, 0.24, 0.46), vec3(0.88, 0.62, 0.26), wave);
-
-            ribbonAccum += ribbonTint * ridge * 0.024 * ribbonIntensity;
-            tRay += max(abs(d) * 0.75, 0.085);
-            if (tRay > 5.8) break;
-          }
-          orbCol = ribbonAccum;
-          orbAlpha = 1.0;
+        // Lightweight analytical 2D silk shimmer when settled on inner tabs (0 ray steps!)
+        if (m < 0.012) {
+          float w1 = sin(bgUv.x * 2.9 + uTime * 0.16 + 0.7 * cos(bgUv.y * 2.1 - uTime * 0.12));
+          float w2 = cos(bgUv.y * 2.6 - uTime * 0.14 + 0.7 * sin(bgUv.x * 2.2 + uTime * 0.10));
+          float ribbonA = exp(-abs(w1 + 0.35 * w2) * 3.2);
+          float ribbonB = exp(-abs(w2 - 0.35 * w1) * 3.6);
+          bgCol += vec3(0.11, 0.032, 0.068) * ribbonA + vec3(0.10, 0.062, 0.022) * ribbonB;
         }
 
-        // Soft outer rose-gold atmospheric halo hugging the Hero orb (kept subtle for clean navbar/footer)
-        float halo = exp(-distFromCenter * distFromCenter * (isPortrait ? 7.8 : 9.0)) * 0.11 * uMorph;
-        vec3 haloCol = mix(vec3(0.86, 0.34, 0.56), vec3(0.92, 0.66, 0.26), 0.5 + 0.5 * sin(uTime * 0.32));
+        // 2. Analytical Ray-Sphere Setup (Studio-Anchored Camera Space)
+        float fovScale = isPortrait ? 1.18 : 1.0;
+        float focal = 1.38;
+        vec3 rd = normalize(vec3(uv * fovScale, -focal));
 
-        vec3 finalCol = mix(bgCol, orbCol, orbAlpha * 0.92) + haloCol * halo;
-        if (uMorph <= 0.92) {
-          finalCol = bgCol + orbCol + haloCol * halo;
+        float heroCamDist = isPortrait ? 3.12 : 3.92;
+        float camDist = mix(3.68, heroCamDist, mSmooth) + sin(uTime * 0.32) * 0.03 * m;
+        vec3 ro = vec3(-mouseN.x * 0.22, mouseN.y * 0.16, 0.0) * mix(0.35, 1.0, mSmooth);
+        ro.z = camDist;
+
+        // Expanding radius: intact ~64% height sphere on Hero -> full-screen veil on inner tabs
+        float R = mix(2.94, 1.00 + 0.008 * sin(uTime * 0.65), pow(mSmooth, 0.75));
+
+        // Exact impact parameter & world-space 1-pixel footprint (unconditional, NO fwidth in branches!)
+        float tca = -dot(ro, rd);
+        vec3 qc = ro + rd * tca;
+        float imp = length(qc);
+        float pxWorld = (fovScale * max(tca, 0.5)) / (focal * minDim);
+
+        // Razor-smooth 1.5-pixel analytical anti-aliasing ramp
+        float edgeAA = 1.0 - smoothstep(R - 0.75 * pxWorld, R + 0.75 * pxWorld, imp);
+
+        vec3 finalCol = bgCol;
+
+        // 3. 0-Step Empty Space Skip: only evaluate crystal & silk inside the sphere silhouette
+        if (edgeAA > 0.001 && m >= 0.012) {
+          float impClamped = min(imp, R * 0.9998);
+          float h = sqrt(max(R * R - impClamped * impClamped, 0.0));
+          vec3 N = normalize(ro + rd * (tca - h));
+          vec3 pEntry = N * R;
+
+          // Snell refraction & single-pass chromatic dispersion
+          float eta = mix(1.0, 1.0 / 1.465, shellStrength);
+          vec3 rd_in = normalize(refract(rd, N, eta));
+          vec3 dispVec = refract(rd, N, mix(1.0, 1.0 / 1.435, shellStrength))
+                       - refract(rd, N, mix(1.0, 1.0 / 1.500, shellStrength));
+          float chordIn = max(-2.0 * R * dot(N, rd_in), 0.001);
+
+          // Studio-anchored smoked crystal glass shading (never rotates with interior!)
+          vec3 V = -rd;
+          float NdotV = clamp(dot(N, V), 0.0, 1.0);
+          float F = 0.038 + 0.962 * pow(1.0 - NdotV, 4.2);
+
+          float glassPath = 2.0 * h;
+          vec3 glassTrans = exp(-vec3(3.15, 3.65, 3.25) * glassPath * shellStrength);
+
+          vec3 keyDir = normalize(vec3(0.55, 0.68, 0.48));
+          float bodyShade = 0.22 + 0.78 * smoothstep(-0.65, 0.85, dot(N, keyDir));
+          vec3 crystalBody = vec3(0.011, 0.006, 0.015) * bodyShade;
+
+          vec3 R_refl = reflect(rd, N);
+          // Crisp curved studio softbox highlight (sharp optical glass gleam, not milky fog)
+          vec3 softboxDir = normalize(vec3(0.56, 0.70, 0.44));
+          float sbDot = max(dot(R_refl, softboxDir), 0.0);
+          float softboxWindow = smoothstep(0.952, 0.992, sbDot) * (0.28 + 0.72 * F);
+          float softboxBloom  = pow(sbDot, 28.0) * 0.14;
+
+          // Upper-left jewel pinpoint catchlight
+          float pinLight = smoothstep(0.986, 0.998, max(dot(R_refl, normalize(vec3(-0.46, 0.78, 0.42))), 0.0)) * 0.34;
+
+          // Anisotropic dual-pole Fresnel rim: Blush Rose-Quartz (BL) + Champagne-Gold (TR) + Razor Pearl Edge
+          float rimWide  = pow(1.0 - NdotV, 4.2);
+          float rimRazor = pow(1.0 - NdotV, 10.5);
+          float blMask   = clamp(dot(N, normalize(vec3(-0.74, -0.56, 0.37))) * 0.5 + 0.5, 0.0, 1.0);
+          float trMask   = clamp(dot(N, normalize(vec3( 0.64,  0.62, 0.45))) * 0.5 + 0.5, 0.0, 1.0);
+
+          vec3 surfaceReflections =
+            vec3(1.00, 0.96, 0.92) * (softboxWindow * 0.62 + softboxBloom + pinLight) +
+            vec3(0.96, 0.38, 0.66) * (rimWide * blMask * 0.62) +
+            vec3(1.00, 0.78, 0.36) * (rimWide * trMask * 0.48) +
+            vec3(1.00, 0.88, 0.80) * (rimRazor * 0.52);
+
+          // Internal concave back-wall crescent reflection
+          vec3 pExit = pEntry + rd_in * chordIn;
+          vec3 N_back = pExit / R;
+          vec3 R_back = reflect(rd_in, -N_back);
+          float backCrescent = pow(max(dot(R_back, normalize(vec3(-0.48, -0.52, 0.70))), 0.0), 9.0);
+
+          // Subtle astrolabe meridian interference whisper on inner lens mantle
+          vec3 mPos = pEntry / R;
+          mPos.xz *= rot2(uTime * 0.08 + mouseN.x * 0.35);
+          mPos.yz *= rot2(0.35 - mouseN.y * 0.25);
+          float meridian1 = exp(-abs(mPos.y - 0.14 * sin(mPos.x * 2.0)) * 75.0);
+          float meridian2 = exp(-abs(mPos.x * 0.86 + mPos.z * 0.51) * 80.0);
+          float astrolabe = (meridian1 * 0.55 + meridian2 * 0.45) * smoothstep(0.28, 0.92, 1.0 - NdotV) * 0.18 * shellStrength;
+          surfaceReflections += mix(vec3(0.98, 0.68, 0.82), vec3(1.0, 0.84, 0.52), 0.5) * astrolabe;
+
+          // 4. Living 3D Silk Caustics Interior (24 silky smooth steps Hero, 10 steps dissolving)
+          const int STEPS = 24;
+          float dt = chordIn / float(STEPS);
+          vec3 interiorCol = vec3(0.0);
+          float transmittance = 1.0;
+
+          float rotY = uTime * 0.16 + mouseN.x * 0.68;
+          float rotX = uTime * 0.09 - mouseN.y * 0.44;
+          mat2 mRotY = rot2(rotY);
+          mat2 mRotX = rot2(rotX);
+
+          float t1 = uTime * 0.28;
+          float t2 = uTime * 0.19;
+          float spaceFreq = mix(0.62, 1.05, mSmooth);
+
+          for (int i = 0; i < STEPS; i++) {
+            if (m < 0.12 && i >= 10) break;
+
+            // Uniform midpoint sampling removes IGN stipple/mesh grain while 24 steps stay silky smooth
+            float s = (float(i) + 0.5) * dt;
+            vec3 pWorld = pEntry + rd_in * s;
+            float rNorm = length(pWorld) / R;
+
+            // Thick clear optical glass mantle on Hero; opens up when dissolving
+            float heroMantle = smoothstep(0.96, 0.66, rNorm);
+            float tabEnvelope = smoothstep(1.05, 0.25, rNorm);
+            float radialEnv = mix(tabEnvelope, heroMantle, shellStrength);
+
+            // Living 3D silk flow space (continuous unbroken sheets, ZERO holes)
+            vec3 q = (pWorld / max(R, 1.0)) * mix(2.1, 1.0, mSmooth) * spaceFreq;
+            q.xz *= mRotY;
+            q.yz *= mRotX;
+
+            vec3 w = q;
+            w.xz *= rot2(q.y * 1.35 + 0.42 * sin(t2 + length(q.xz) * 1.8));
+            w += 0.34 * vec3(
+              sin(w.y * 2.1 + t1) * cos(w.z * 1.7 - t2),
+              sin(w.z * 2.0 - t1 * 0.8) * cos(w.x * 1.8 + t2),
+              sin(w.x * 1.9 + t1 * 0.9) * cos(w.y * 2.1 - t1 * 0.6)
+            );
+            w += 0.13 * vec3(
+              cos(w.z * 4.1 - t1 * 1.4),
+              sin(w.x * 3.9 + t1 * 1.2),
+              cos(w.y * 4.0 + t2 * 1.5)
+            );
+
+            // Two braided silk streams (Rose-Quartz & Champagne-Gold) + luminous confluence caustic
+            float sA = w.y + 0.40 * sin(w.x * 2.1 - t1 * 0.7) + 0.28 * cos(w.z * 1.9 + t2);
+            float sB = (w.x * 0.80 - w.z * 0.60) + 0.36 * sin(w.y * 2.2 + t1 * 0.6);
+            float dRibbon = sqrt(sA * sA + sB * sB);
+
+            float veilA    = exp(-abs(sA) * 11.5);
+            float veilB    = exp(-abs(sB) * 13.0);
+            float caustic  = exp(-dRibbon * 15.0);
+            float filament = exp(-dRibbon * 30.0);
+
+            float satinWave = 0.5 + 0.5 * sin(w.x * 2.8 + w.z * 2.2 - t1 * 0.85);
+            // Rich inner mantle illumination without washing out the dark obsidian crystal
+            float ringLight = exp(-pow(rNorm - 0.62, 2.0) * 14.0);
+            float heartGlow = (0.35 * exp(-rNorm * rNorm * 4.5) + 0.65 * ringLight) * (0.90 + 0.10 * sin(uTime * 1.05));
+
+            float clickBoost = 0.0;
+            if (uClickWave > 0.001) {
+              float waveFront = (1.0 - uClickWave) * 0.96;
+              clickBoost = exp(-abs(rNorm - waveFront) * 14.0) * uClickWave * 1.45;
+            }
+
+            float prism = clamp(dot(dispVec, w) * (3.2 * s), -0.24, 0.24);
+            vec3 prismShift = vec3(1.0 + prism, 1.0, 1.0 - prism);
+
+            vec3 shadowSilk = vec3(0.055, 0.010, 0.036);
+            vec3 roseQuartz = vec3(0.95, 0.28, 0.58);
+            vec3 moltenGold = vec3(1.00, 0.72, 0.24);
+            vec3 pearlCore  = vec3(1.00, 0.92, 0.76);
+
+            vec3 veilTint = mix(shadowSilk, roseQuartz, 0.22 + 0.78 * satinWave);
+            veilTint = mix(veilTint, moltenGold, clamp(caustic * 0.88 + heartGlow * 0.25, 0.0, 1.0));
+
+            vec3 emission = (
+              veilTint * (veilA * 0.82 + veilB * 0.62) * (0.48 + 0.85 * heartGlow) +
+              moltenGold * caustic * (1.20 + clickBoost) +
+              pearlCore * filament * (0.95 + clickBoost * 0.85)
+            ) * prismShift * radialEnv;
+
+            // Strong front-to-back Beer-Lambert self-occlusion: deep smoked obsidian glass between silk ribbons
+            float silkDensity = (veilA * 0.68 + veilB * 0.52 + caustic * 0.65) * radialEnv;
+            float darkMedium  = (0.72 + 0.68 * smoothstep(0.10, 0.60, abs(sA - 0.20))) * shellStrength;
+            float sigmaT      = silkDensity * mix(1.15, 2.55, mSmooth) + darkMedium * 1.15;
+
+            float stepTrans = exp(-sigmaT * dt);
+            interiorCol += emission * transmittance * (1.0 - stepTrans) * 1.75;
+            transmittance *= stepTrans;
+
+            if (transmittance < 0.025) break;
+          }
+
+          // Equatorial Center Shadow Pocket: deep smoked obsidian right behind white Hero typography
+          vec2 pocketUv = uv - vec2(0.0, isPortrait ? 0.04 : 0.02);
+          float centerPocket = mix(0.24, 1.0, smoothstep(0.05, 0.30, length(pocketUv)));
+          interiorCol *= mix(1.0, centerPocket, shellStrength);
+
+          vec3 backReflCol = mix(vec3(0.92, 0.36, 0.62), vec3(1.0, 0.74, 0.36), 0.5)
+                           * backCrescent * transmittance * 0.22 * shellStrength;
+
+          float shellShock = (uClickWave > 0.001)
+            ? exp(-abs(0.92 - (1.0 - uClickWave)) * 9.0) * uClickWave * pow(1.0 - NdotV, 2.5)
+            : 0.0;
+
+          vec3 sphereComposite =
+            bgCol * glassTrans * (1.0 - F * shellStrength) +
+            crystalBody * (1.0 - glassTrans) * shellStrength +
+            interiorCol * mix(0.28, 1.18 * (1.0 - 0.40 * F), mSmooth) +
+            backReflCol +
+            (surfaceReflections + vec3(1.0, 0.86, 0.56) * shellShock * 0.88) * shellStrength;
+
+          finalCol = mix(bgCol, sphereComposite, edgeAA);
         }
 
-        // Filmic ACES-like tone mapping: deep velvety obsidian shadows, crisp jewel highlights
-        finalCol = (finalCol * (2.20 * finalCol + 0.03)) / (finalCol * (2.10 * finalCol + 0.56) + 0.06);
+        // Tight atmospheric rose-gold breather halo around the Hero sphere
+        float halo = exp(-max(imp - R, 0.0) * 5.2) * smoothstep(R * 1.65, R * 0.85, imp) * 0.095 * shellStrength;
+        vec3 haloCol = mix(vec3(0.90, 0.38, 0.62), vec3(0.96, 0.72, 0.32), 0.5 + 0.5 * sin(uTime * 0.30));
+        finalCol += haloCol * halo;
+
+        // Filmic ACES-like tone mapping: deep smoked obsidian blacks + luminous jewel highlights
+        finalCol = (finalCol * (2.25 * finalCol + 0.03)) / (finalCol * (2.15 * finalCol + 0.56) + 0.06);
         finalCol = pow(clamp(finalCol, 0.0, 1.0), vec3(0.98));
+
+        // 1-LSB IGN output dithering (eliminates 8-bit dark-velvet gradient banding)
+        finalCol = clamp(finalCol + (ign - 0.5) / 255.0, 0.0, 1.0);
 
         gl_FragColor = vec4(finalCol, 1.0);
       }
@@ -424,53 +403,48 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     scene.add(quad);
 
     // =========================================================================
-    // PROCEDURAL ROSE-QUARTZ & CHAMPAGNE-GOLD STARDUST (240 lightweight pts)
+    // SINGLE MERGED DRAW-CALL STARDUST (150 pts: blush rose + champagne gold)
     // =========================================================================
     const sparkTex = createProceduralSparkTexture();
-    const buildDust = (count: number) => {
-      const geo = new THREE.BufferGeometry();
-      const verts: number[] = [];
-      for (let i = 0; i < count; i++) {
-        verts.push(
-          (Math.random() - 0.5) * 76,
-          (Math.random() - 0.5) * 76,
-          (Math.random() - 0.5) * 76
-        );
-      }
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      return geo;
-    };
+    const dustCount = 150;
+    const dustGeo = new THREE.BufferGeometry();
+    const positions = new Float32Array(dustCount * 3);
+    const colors = new Float32Array(dustCount * 3);
+    const roseColor = new THREE.Color(0xf9a8d4);
+    const goldColor = new THREE.Color(0xfcd34d);
 
-    const dustGeo1 = buildDust(135);
-    const dustMat1 = new THREE.PointsMaterial({
-      size: 0.5,
+    for (let i = 0; i < dustCount; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 72;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 72;
+      // Keep clear of camera plane so additive sprites never bloat overdraw
+      const z = (Math.random() - 0.5) * 64;
+      positions[i * 3 + 2] = Math.abs(z - 50) < 10 ? z - 16 : z;
+
+      const c = i % 2 === 0 ? roseColor : goldColor;
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    dustGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const dustMat = new THREE.PointsMaterial({
+      size: 0.48,
       map: sparkTex,
-      color: new THREE.Color(0xf9a8d4),
+      vertexColors: true,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.40,
+      sizeAttenuation: true,
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,
     });
-    const dust1 = new THREE.Points(dustGeo1, dustMat1);
-    scene.add(dust1);
-
-    const dustGeo2 = buildDust(105);
-    const dustMat2 = new THREE.PointsMaterial({
-      size: 0.56,
-      map: sparkTex,
-      color: new THREE.Color(0xfcd34d),
-      transparent: true,
-      opacity: 0.34,
-      blending: THREE.AdditiveBlending,
-      depthTest: false,
-      depthWrite: false,
-    });
-    const dust2 = new THREE.Points(dustGeo2, dustMat2);
-    scene.add(dust2);
+    const dust = new THREE.Points(dustGeo, dustMat);
+    scene.add(dust);
 
     // =========================================================================
-    // INTERACTION, RESIZE, ADAPTIVE FPS & GPU SLEEP
+    // INTERACTION, RESIZE, VSYNC-ALIGNED FRAME PACING & GPU SLEEP
     // =========================================================================
     const mouseTarget = { x: 0, y: 0 };
 
@@ -492,7 +466,7 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     };
 
     const syncResolution = (w: number, h: number) => {
-      const dpr = calcDpr(w);
+      const dpr = calcDpr(w, h);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h);
       uniforms.uResolution.value.set(w * dpr, h * dpr);
@@ -501,7 +475,7 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     const handleResize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      camera.aspect = w / h;
+      camera.aspect = w / Math.max(h, 1);
       camera.updateProjectionMatrix();
       syncResolution(w, h);
     };
@@ -517,11 +491,13 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     let animationFrameId = 0;
     let isHidden = document.hidden;
     let lastRenderMs = 0;
+    const HERO_FRAME_MS = 1000 / 60;
 
     const handleVisibilityChange = () => {
       isHidden = document.hidden;
       if (!isHidden) {
         clock.getDelta();
+        lastRenderMs = 0;
         cancelAnimationFrame(animationFrameId);
         animationFrameId = requestAnimationFrame(animate);
       }
@@ -532,11 +508,19 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
       if (isHidden) return;
       animationFrameId = requestAnimationFrame(animate);
 
-      // Adaptive FPS: smooth ~48fps on Hero / transitions, cool & silent ~28fps on settled inner tabs
-      const isSettledInner = !isHeroRef.current && uniforms.uMorph.value < 0.03;
-      const minFrameMs = isSettledInner ? 34 : 20;
-      if (nowMs - lastRenderMs < minFrameMs) return;
-      lastRenderMs = nowMs;
+      const isSettledInner = !isHeroRef.current && uniforms.uMorph.value < 0.012;
+      if (isSettledInner) {
+        // Exact 30.0 FPS throttle on settled inner tabs (every 2nd VSync on 60Hz)
+        if (lastRenderMs > 0 && nowMs - lastRenderMs < 31.0) return;
+        lastRenderMs = nowMs;
+      } else if (lastRenderMs > 0) {
+        // Drift-compensated 60.0 FPS lock (hits every VSync on 60Hz, every 2nd on 120Hz)
+        const deltaMs = nowMs - lastRenderMs;
+        if (deltaMs < HERO_FRAME_MS - 2.0) return;
+        lastRenderMs = nowMs - (deltaMs % HERO_FRAME_MS);
+      } else {
+        lastRenderMs = nowMs;
+      }
 
       const d = Math.min(clock.getDelta(), 0.1);
       uniforms.uTime.value += d;
@@ -545,24 +529,19 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
         uniforms.uClickWave.value = Math.max(0.0, uniforms.uClickWave.value - d * 1.15);
       }
 
-      uniforms.uMouse.value.x += (mouseTarget.x - uniforms.uMouse.value.x) * 0.06;
-      uniforms.uMouse.value.y += (mouseTarget.y - uniforms.uMouse.value.y) * 0.06;
+      uniforms.uMouse.value.x += (mouseTarget.x - uniforms.uMouse.value.x) * 0.055;
+      uniforms.uMouse.value.y += (mouseTarget.y - uniforms.uMouse.value.y) * 0.055;
 
       const targetMorph = isHeroRef.current ? 1.0 : 0.0;
-      uniforms.uMorph.value += (targetMorph - uniforms.uMorph.value) * 0.065;
+      uniforms.uMorph.value += (targetMorph - uniforms.uMorph.value) * 0.06;
 
       const t = uniforms.uTime.value;
-      dust1.rotation.z = -0.022 * t;
-      dust1.rotation.y = 0.014 * t;
-      dust2.rotation.z = 0.018 * t;
-      dust2.rotation.x = -0.011 * t;
+      dust.rotation.z = -0.018 * t;
+      dust.rotation.y = 0.012 * t;
+      dust.scale.setScalar(1.0 + (1.0 - uniforms.uMorph.value) * 0.34);
 
-      const dustScale = 1.0 + (1.0 - uniforms.uMorph.value) * 0.38;
-      dust1.scale.setScalar(dustScale);
-      dust2.scale.setScalar(dustScale);
-
-      camera.position.x += (-mouseTarget.x * 0.007 - camera.position.x) * 0.05;
-      camera.position.y += (mouseTarget.y * 0.007 - camera.position.y) * 0.05;
+      camera.position.x += (-mouseTarget.x * 0.006 - camera.position.x) * 0.05;
+      camera.position.y += (mouseTarget.y * 0.006 - camera.position.y) * 0.05;
 
       renderer.render(scene, camera);
     };
@@ -579,10 +558,8 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
 
       quad.geometry.dispose();
       shaderMaterial.dispose();
-      dustGeo1.dispose();
-      dustMat1.dispose();
-      dustGeo2.dispose();
-      dustMat2.dispose();
+      dustGeo.dispose();
+      dustMat.dispose();
       sparkTex.dispose();
       renderer.dispose();
     };
@@ -595,7 +572,6 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
       style={{ background: '#050408' }}
     >
       <canvas ref={canvasRef} className="w-full h-full block" />
-      {/* Deep velvet obsidian scrim on inner pages so every card and label stays 100% crisp */}
       <div
         className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ease-out ${
           isHero ? 'opacity-0 bg-transparent' : 'opacity-100 bg-[#050408]/76'
