@@ -430,6 +430,8 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [heroSampleIdx, setHeroSampleIdx] = useState(0);
   const [copiedCurl, setCopiedCurl] = useState(false);
+  const [orbPulse, setOrbPulse] = useState(0);
+  const triggerOrbPulse = () => setOrbPulse(p => p + 1);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(false);
   const [newKeyName, setNewKeyName] = useState("");
@@ -764,7 +766,7 @@ export default function App() {
     <div className="min-h-screen bg-transparent text-[#f1f5f9] flex flex-col font-sans relative overflow-x-hidden selection:bg-amber-400/30">
 
       {/* PERSISTENT LIVING ORB & COSMIC STARDUST BACKGROUND (Seamless across all tabs) */}
-      <LITOrbCanvas isHero={currentTab === 'home'} />
+      <LITOrbCanvas isHero={currentTab === 'home'} pulseTrigger={orbPulse} />
 
       {/* TOP MASTHEAD BANNER */}
       <div className="border-b border-white/[0.04] bg-black/15 backdrop-blur-2xl text-slate-400 py-1.5 px-3 sm:px-4 text-[11px] sm:text-xs font-sans tracking-wide flex items-center justify-between max-w-7xl mx-auto w-full overflow-hidden relative z-10">
@@ -878,7 +880,7 @@ export default function App() {
             {/* Language Selector */}
             <div className="flex items-center p-0.5 bg-white/[0.04] rounded-full border border-white/10 text-xs font-sans ml-2 mr-1 shrink-0">
               <button
-                onClick={() => setLang('ru')}
+                onClick={() => { setLang('ru'); triggerOrbPulse(); }}
                 className={`px-2.5 py-1 rounded-full transition-all cursor-pointer text-[11px] ${
                   lang === 'ru' ? 'bg-white/15 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -886,7 +888,7 @@ export default function App() {
                 RU
               </button>
               <button
-                onClick={() => setLang('en')}
+                onClick={() => { setLang('en'); triggerOrbPulse(); }}
                 className={`px-2.5 py-1 rounded-full transition-all cursor-pointer text-[11px] ${
                   lang === 'en' ? 'bg-white/15 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'
                 }`}
@@ -926,7 +928,7 @@ export default function App() {
           <div className="flex items-center gap-2 lg:hidden">
             <div className="flex items-center gap-1 bg-white/[0.06] p-1 rounded-full border border-white/15 backdrop-blur-xl">
               <button
-                onClick={() => setLang('ru')}
+                onClick={() => { setLang('ru'); triggerOrbPulse(); }}
                 className={`px-2.5 py-1 text-[11px] font-sans font-bold rounded-full transition-all ${
                   lang === 'ru' ? 'bg-white text-black shadow-sm' : 'text-slate-400 hover:text-white'
                 }`}
@@ -934,7 +936,7 @@ export default function App() {
                 RU
               </button>
               <button
-                onClick={() => setLang('en')}
+                onClick={() => { setLang('en'); triggerOrbPulse(); }}
                 className={`px-2.5 py-1 text-[11px] font-sans font-bold rounded-full transition-all ${
                   lang === 'en' ? 'bg-white text-black shadow-sm' : 'text-slate-400 hover:text-white'
                 }`}
@@ -1134,6 +1136,7 @@ export default function App() {
                       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://lostintranslation.dev';
                       navigator.clipboard.writeText(`curl -X POST ${origin}/api/analyze -H 'Content-Type: application/json' -d '{"text":"行けたら行く"}'`);
                       setCopiedCurl(true);
+                      triggerOrbPulse();
                       setTimeout(() => setCopiedCurl(false), 2000);
                     }}
                     className="ml-auto text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0"
@@ -1146,7 +1149,7 @@ export default function App() {
                 {/* Metrics Bar */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full max-w-2xl mt-6 py-3.5 px-4 border border-white/15 text-center backdrop-blur-xl bg-[#09060d]/70 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.55)]">
                   <div>
-                    <div className="text-xl font-sans font-bold text-white">15+</div>
+                    <div className="text-xl font-sans font-bold text-white">23+</div>
                     <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mt-0.5">{lang === 'ru' ? 'Маркеров культуры' : 'Linguistic markers'}</div>
                   </div>
                   <div>

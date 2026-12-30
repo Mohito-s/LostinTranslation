@@ -381,8 +381,8 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
     <div className="flex flex-col gap-12 py-4 animate-fade-in">
       {/* Header Banner */}
       <div className="relative text-center max-w-4xl mx-auto p-8 sm:p-10 rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03] backdrop-blur-2xl frosted-card shadow-2xl">
-        <span className="relative inline-flex items-center gap-2 text-xs font-mono text-sky-300 bg-sky-400/10 border border-sky-400/20 rounded-full px-3.5 py-1.5 w-fit mx-auto mb-4">
-          <Sparkles size={14} className="text-sky-400" />
+        <span className="relative inline-flex items-center gap-2 text-xs font-mono text-rose-200 bg-rose-400/10 border border-rose-300/25 rounded-full px-3.5 py-1.5 w-fit mx-auto mb-4">
+          <Sparkles size={14} className="text-amber-300" />
           § {isRu ? 'МультиСимбиоз и готовые интеграции' : 'MultiSymbiosis & Drop-in Integrations'}
         </span>
 
@@ -413,11 +413,11 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
                 onClick={() => setSelectedCategory(cat.id as any)}
                 className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-sans transition-all flex items-center gap-2 cursor-pointer border ${
                   isSelected
-                    ? 'bg-sky-400/20 text-sky-300 border-sky-400/40 shadow-sm font-bold'
+                    ? 'bg-rose-400/20 text-rose-200 border-rose-300/40 shadow-sm font-bold'
                     : 'bg-white/[0.04] text-slate-300 border-white/10 hover:text-white hover:bg-white/[0.08]'
                 }`}
               >
-                <Icon size={14} className={isSelected ? 'text-sky-400' : 'text-slate-400'} />
+                <Icon size={14} className={isSelected ? 'text-amber-300' : 'text-slate-400'} />
                 {isRu ? cat.labelRu : cat.labelEn}
               </button>
             );
@@ -430,18 +430,18 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
         {filteredItems.map(item => (
           <div
             key={item.id}
-            className="frosted-card flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl overflow-hidden hover:border-sky-400/40 transition-all shadow-xl"
+            className="frosted-card flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl overflow-hidden hover:border-rose-300/40 transition-all shadow-xl"
           >
             {/* Card Header */}
             <div className="p-6 border-b border-white/10 bg-black/30">
               <div className="flex items-center justify-between gap-4 mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-sky-400 font-bold">
+                  <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-amber-300 font-bold">
                     <Code2 size={20} />
                   </div>
                   <div>
                     <h3 className="text-lg font-sans font-bold text-white">{item.name}</h3>
-                    <span className="text-[11px] font-mono text-sky-300 bg-sky-400/10 border border-sky-400/25 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-mono text-rose-200 bg-rose-400/10 border border-rose-300/25 px-2 py-0.5 rounded-md">
                       {item.badge}
                     </span>
                   </div>
@@ -471,7 +471,7 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
             </div>
 
             {/* Code Box */}
-            <div className="p-4 bg-black/50 font-mono text-xs text-sky-200 overflow-x-auto relative selection:bg-sky-400/30">
+            <div className="p-4 bg-black/50 font-mono text-xs text-amber-100 overflow-x-auto relative selection:bg-rose-300/30">
               <div className="absolute top-2 right-3 text-[10px] text-slate-400 font-mono uppercase">
                 {item.language}
               </div>
@@ -490,7 +490,7 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
               {item.demoPrompt && (
                 <button
                   onClick={() => onNavigateToDemo(item.demoPrompt)}
-                  className="inline-flex items-center gap-1.5 text-xs font-sans font-bold text-sky-300 hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-sans font-bold text-rose-200 hover:text-white transition-colors cursor-pointer"
                 >
                   <span>{isRu ? 'Тест в песочнице' : 'Test in Sandbox'}</span>
                   <ArrowRight size={13} />
@@ -517,7 +517,7 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
           href="https://github.com/Mohito-s/LostinTranslation"
           target="_blank"
           rel="noreferrer"
-          className="celestial-btn-primary px-5 py-2.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 text-xs sm:text-sm font-sans font-bold rounded-xl transition-all shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] flex items-center gap-2 whitespace-nowrap cursor-pointer active:scale-98"
+          className="celestial-btn-primary px-5 py-2.5 text-rose-50 text-xs sm:text-sm font-sans font-bold rounded-xl transition-all  flex items-center gap-2 whitespace-nowrap cursor-pointer active:scale-98"
         >
           <span>{isRu ? 'GitHub Репозиторий' : 'View GitHub Repo'}</span>
           <ExternalLink size={14} />

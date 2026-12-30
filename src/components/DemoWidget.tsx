@@ -363,6 +363,13 @@ export default function DemoWidget({ lang = 'ru' }: { lang?: 'ru' | 'en' }) {
 
       const data = await response.json();
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(
+            lang === 'ru'
+              ? 'Для /api/enhance нужен активный API-ключ. Получите бесплатный ключ за 10 секунд во вкладке «Кабинет» (или запустите сервер с SEED_DEMO_KEYS=true).'
+              : 'An active API key is required for /api/enhance. Generate a free key in 10 seconds inside the Dashboard tab (or start the server with SEED_DEMO_KEYS=true).'
+          );
+        }
         throw new Error(data.message || data.error || 'Failed to enhance prompt');
       }
 
