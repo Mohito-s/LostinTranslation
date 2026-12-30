@@ -1,6 +1,15 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import path from 'path';
 import { pathToFileURL } from 'url';
+
+// Load .env silently so stdout stays strictly pure JSON-RPC for stdio MCP clients
+dotenv.config({ quiet: true } as dotenv.DotenvConfigOptions);
+if (process.argv[1]) {
+  dotenv.config({
+    path: path.resolve(path.dirname(process.argv[1]), '..', '.env'),
+    quiet: true,
+  } as dotenv.DotenvConfigOptions);
+}
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';

@@ -35,7 +35,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
       <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-white/10">
         <button
           onClick={onNavigateHome}
-          className="inline-flex items-center gap-2 text-xs font-mono text-sky-300 hover:text-white transition-colors cursor-pointer group"
+          className="inline-flex items-center gap-2 text-xs font-mono text-rose-200 hover:text-white transition-colors cursor-pointer group"
         >
           <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           {isRu ? '← На главную' : '← Back to Home'}
@@ -55,7 +55,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
 
       {/* DOCUMENT TITLE & FOLIO */}
       <div className="text-center mb-12">
-        <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-sky-400/20 bg-sky-400/10 text-sky-300 text-xs font-mono">
+        <div className="inline-flex items-center gap-2 px-3 py-1 mb-4 rounded-full border border-rose-300/25 bg-rose-400/10 text-rose-200 text-xs font-mono">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>LEGAL COMPLIANCE • GOOGLE PLAY & GDPR READY</span>
         </div>
@@ -92,8 +92,8 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         </div>
 
         <div className="frosted-card p-5 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-sky-400" />
-          <div className="flex items-center gap-2 mb-2 text-sky-400">
+          <div className="absolute top-0 left-0 w-1.5 h-full bg-rose-300" />
+          <div className="flex items-center gap-2 mb-2 text-amber-300">
             <Lock className="w-4 h-4" />
             <h4 className="font-sans font-bold text-sm text-white">
               {isRu ? 'AppSec Безопасность' : 'AppSec Security'}
@@ -107,8 +107,8 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         </div>
 
         <div className="frosted-card p-5 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-1.5 h-full bg-cyan-400" />
-          <div className="flex items-center gap-2 mb-2 text-sky-300">
+          <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-300" />
+          <div className="flex items-center gap-2 mb-2 text-rose-200">
             <CheckCircle2 className="w-4 h-4" />
             <h4 className="font-sans font-bold text-sm text-white">
               {isRu ? 'Без рекламы и трекеров' : 'No Ads / Trackers'}
@@ -128,7 +128,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 1 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 01</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 01</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '1. Общие положения и назначение сервиса' : '1. Overview & Service Scope'}
             </h2>
@@ -160,14 +160,14 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 2 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 02</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 02</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '2. Какие данные мы обрабатываем' : '2. Information We Process'}
             </h2>
           </div>
           <div className="space-y-4">
             <div>
-              <h3 className="font-sans font-semibold text-sky-300 text-base mb-1">
+              <h3 className="font-sans font-semibold text-rose-200 text-base mb-1">
                 {isRu ? 'А. Обрабатываемые данные пользователя' : 'A. User-Provided Data'}
               </h3>
               <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
@@ -181,7 +181,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
             </div>
 
             <div>
-              <h3 className="font-sans font-semibold text-sky-300 text-base mb-1">
+              <h3 className="font-sans font-semibold text-rose-200 text-base mb-1">
                 {isRu ? 'Б. Техническая телеметрия и журналы (Logs)' : 'B. Technical Logs & Telemetry'}
               </h3>
               <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
@@ -195,7 +195,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
             </div>
 
             <div className="p-3 bg-black/40 rounded-xl border border-white/10 text-xs text-slate-400">
-              <strong className="text-sky-300 font-mono">ВАЖНО:</strong> {isRu ? 'Мы НЕ собираем персональные идентификаторы, платёжные реквизиты карт (все платежи, если будут внедрены, обрабатываются сертифицированными провайдерами Google Play / Stripe), данные геолокации GPS или телефонные книги.' : 'We DO NOT collect personal identity documents, credit card numbers, GPS location, or device contacts.'}
+              <strong className="text-rose-200 font-mono">ВАЖНО:</strong> {isRu ? 'Мы НЕ собираем персональные идентификаторы, платёжные реквизиты карт (все платежи, если будут внедрены, обрабатываются сертифицированными провайдерами Google Play / Stripe), данные геолокации GPS или телефонные книги.' : 'We DO NOT collect personal identity documents, credit card numbers, GPS location, or device contacts.'}
             </div>
           </div>
         </section>
@@ -203,7 +203,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 3 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 03</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 03</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '3. Взаимодействие с внешними LLM-провайдерами' : '3. Downstream AI Processing (Gemini & OpenAI)'}
             </h2>
@@ -235,7 +235,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 4 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 04</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 04</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '4. Защита данных, хранилище и Cookies' : '4. Data Security, Storage & Cookies'}
             </h2>
@@ -253,7 +253,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4 font-mono text-xs">
             <div className="p-3.5 bg-black/40 border border-white/10 rounded-xl">
-              <span className="text-sky-300 font-bold block mb-1">Local Storage Tokens:</span>
+              <span className="text-rose-200 font-bold block mb-1">Local Storage Tokens:</span>
               <span className="text-slate-400">
                 {isRu 
                   ? '`lit_session_token` — сохраняет состояние входа разработчика. Удаляется при нажатии кнопки «Выход».'
@@ -261,7 +261,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
               </span>
             </div>
             <div className="p-3.5 bg-black/40 border border-white/10 rounded-xl">
-              <span className="text-sky-300 font-bold block mb-1">Security Headers:</span>
+              <span className="text-rose-200 font-bold block mb-1">Security Headers:</span>
               <span className="text-slate-400">
                 {isRu 
                   ? 'Сервер защищен заголовками Helmet (CSP, HSTS, X-Content-Type-Options, защита от Clickjacking).'
@@ -274,7 +274,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 5 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 05</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 05</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '5. Права пользователя (GDPR, CCPA) и удаление данных' : '5. User Rights (GDPR / CCPA) & Data Deletion'}
             </h2>
@@ -306,7 +306,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 6 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 06</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 06</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '6. Требования Google Play Store и возрастные ограничения' : '6. Google Play Compliance & Age Requirements'}
             </h2>
@@ -338,7 +338,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
         {/* SECTION 7 */}
         <section className="frosted-card p-6 rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-2xl">
           <div className="flex items-center gap-3 mb-4">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-sky-400/10 text-sky-300 border border-sky-400/20">§ 07</span>
+            <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-400/10 text-rose-200 border border-rose-300/25">§ 07</span>
             <h2 className="text-xl font-sans font-bold text-white">
               {isRu ? '7. Контакты и обратная связь' : '7. Contact & Support'}
             </h2>
@@ -357,7 +357,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={onOpenSupport}
-              className="celestial-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 font-semibold text-xs transition-colors cursor-pointer shadow-[0_0_20px_rgba(56,189,248,0.25)] hover:shadow-[0_0_25px_rgba(56,189,248,0.4)] active:scale-98"
+              className="celestial-btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-rose-50 font-semibold text-xs transition-colors cursor-pointer  active:scale-98"
             >
               <HelpCircle className="w-4 h-4" />
               {isRu ? 'Форма поддержки разработчиков' : 'Developer Support Window'}
@@ -380,7 +380,7 @@ export default function PrivacyPolicy({ lang, onNavigateHome, onOpenSupport }: P
       <div className="mt-12 pt-6 border-t border-white/10 text-center">
         <button
           onClick={onNavigateHome}
-          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-white/20 hover:border-sky-400/50 bg-white/[0.04] hover:bg-sky-400/10 text-slate-300 hover:text-white font-sans text-sm transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl border border-white/20 hover:border-rose-300/50 bg-white/[0.04] hover:bg-rose-400/10 text-slate-300 hover:text-white font-sans text-sm transition-all cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           {isRu ? 'Вернуться к обзору LostInTranslation' : 'Return to LostInTranslation'}

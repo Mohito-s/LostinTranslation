@@ -171,7 +171,7 @@ export default function SupportModal({
                   <button
                     onClick={checkServerHealth}
                     disabled={checkingHealth}
-                    className="text-[11px] font-mono flex items-center gap-1.5 text-sky-300 hover:text-white bg-sky-400/10 hover:bg-sky-400/20 px-2.5 py-1 rounded-lg border border-sky-400/30 transition-all cursor-pointer disabled:opacity-50"
+                    className="text-[11px] font-mono flex items-center gap-1.5 text-rose-200 hover:text-white bg-rose-400/10 hover:bg-rose-400/20 px-2.5 py-1 rounded-lg border border-rose-300/30 transition-all cursor-pointer disabled:opacity-50"
                   >
                     <RefreshCw size={12} className={checkingHealth ? "animate-spin" : ""} />
                     {checkingHealth ? t[lang].checking : t[lang].recheck}
@@ -218,10 +218,10 @@ export default function SupportModal({
                     href="https://github.com/Mohito-s/LostinTranslation"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="p-4 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-sky-400/40 rounded-xl transition-all group flex flex-col justify-between shadow-sm"
+                    className="p-4 bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-rose-300/40 rounded-xl transition-all group flex flex-col justify-between shadow-sm"
                   >
                     <div>
-                      <div className="flex items-center gap-2 text-slate-200 group-hover:text-sky-300 font-sans font-bold text-sm">
+                      <div className="flex items-center gap-2 text-slate-200 group-hover:text-rose-200 font-sans font-bold text-sm">
                         <Github size={16} />
                         <span>{t[lang].githubBtn}</span>
                       </div>
@@ -229,7 +229,7 @@ export default function SupportModal({
                         {t[lang].githubDesc}
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-sky-400/80 mt-3 block">github.com/Mohito-s/LostinTranslation ↗</span>
+                    <span className="text-[10px] font-mono text-amber-200/80 mt-3 block">github.com/Mohito-s/LostinTranslation ↗</span>
                   </a>
 
                   <a
@@ -254,7 +254,7 @@ export default function SupportModal({
 
               {/* Developer FAQ */}
               <div className="flex flex-col gap-3">
-                <h4 className="text-xs font-sans font-bold text-sky-300 tracking-wide uppercase">
+                <h4 className="text-xs font-sans font-bold text-rose-200 tracking-wide uppercase">
                   § {t[lang].faqTitle}
                 </h4>
                 <div className="bg-white/[0.03] border border-white/10 rounded-xl p-4 flex flex-col gap-3 text-xs shadow-sm">
@@ -287,7 +287,7 @@ export default function SupportModal({
                     onClick={() => { onClose(); onNavigateToDocs(); }}
                     className="px-3 py-1.5 bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-white/10 text-xs font-sans rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
-                    <BookOpen size={13} className="text-sky-400" />
+                    <BookOpen size={13} className="text-amber-300" />
                     {t[lang].docsBtn}
                   </button>
                 )}
@@ -296,14 +296,14 @@ export default function SupportModal({
                     onClick={() => { onClose(); onNavigateToDashboard(); }}
                     className="px-3 py-1.5 bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-white border border-white/10 text-xs font-sans rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                   >
-                    <Key size={13} className="text-sky-400" />
+                    <Key size={13} className="text-amber-300" />
                     {t[lang].dashBtn}
                   </button>
                 )}
               </div>
               <button
                 onClick={onClose}
-                className="celestial-btn-primary px-4 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 border border-sky-400/40 font-sans font-bold text-xs rounded-xl transition-all cursor-pointer shadow-[0_0_15px_rgba(56,189,248,0.25)] hover:shadow-[0_0_20px_rgba(56,189,248,0.4)] active:scale-98"
+                className="celestial-btn-primary px-4 py-1.5 text-rose-50 font-sans font-bold text-xs rounded-xl transition-all cursor-pointer  active:scale-98"
               >
                 {t[lang].closeBtn}
               </button>
