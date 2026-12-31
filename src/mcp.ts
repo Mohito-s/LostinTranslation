@@ -2,6 +2,9 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
+// Keep stdio strictly clean JSON-RPC: route all pino logs to stderr (FD 2)
+process.env.LIT_MCP_STDIO = '1';
+
 // Load .env silently so stdout stays strictly pure JSON-RPC for stdio MCP clients
 dotenv.config({ quiet: true } as dotenv.DotenvConfigOptions);
 if (process.argv[1]) {
