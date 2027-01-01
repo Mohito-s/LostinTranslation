@@ -114,9 +114,9 @@ function buildNeuralTopology(): {
     }
   };
 
-  addShell(26, 0.20, 0.44, 0, 1.15, 1.55, 0.82); // Golden Nucleus
-  addShell(64, 0.54, 0.80, 1, 0.88, 1.32, 0.48); // Inner Cortex
-  addShell(95, 0.90, 1.06, 2, 0.75, 1.25, 0.36); // Outer Neural Membrane
+  addShell(26, 0.14, 0.32, 0, 1.15, 1.50, 0.82); // Golden Nucleus
+  addShell(64, 0.38, 0.58, 1, 0.86, 1.28, 0.48); // Inner Cortex
+  addShell(95, 0.64, 0.78, 2, 0.72, 1.20, 0.36); // Outer Neural Membrane
 
   const edges: Array<{
     a: number;
@@ -143,7 +143,8 @@ function buildNeuralTopology(): {
     const bowDirH = crossH.addScaledVector(midH, 0.45);
     if (bowDirH.lengthSq() < 1e-5) bowDirH.set(0, 1, 0);
     bowDirH.normalize();
-    const bowHero = midH.addScaledVector(bowDirH, 0.09 + rand() * 0.08);
+    const bowHero = midH.addScaledVector(bowDirH, 0.05 + rand() * 0.05);
+    if (bowHero.length() > 0.82) bowHero.setLength(0.82);
 
     const dA = nodes[a].dissolved;
     const dB = nodes[b].dissolved;
@@ -168,7 +169,7 @@ function buildNeuralTopology(): {
     for (let j = 0; j < nodes.length; j++) {
       if (i === j) continue;
       const dist = nodes[i].hero.distanceTo(nodes[j].hero);
-      if (dist < 0.56) candidates.push({ j, dist });
+      if (dist < 0.43) candidates.push({ j, dist });
     }
     candidates.sort((x, y) => x.dist - y.dist);
     const limit = nodes[i].tier === 0 ? 3 : 2 + (rand() > 0.45 ? 1 : 0);
@@ -257,8 +258,8 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     const updateCameraFraming = (w: number, h: number) => {
       const asp = w / Math.max(h, 1);
       camera.aspect = asp;
-      // Portrait camZ 6.95 fits the full neural sphere + astrolabe rings inside 390px width
-      camera.position.z = asp < 0.82 ? 6.95 : 3.58;
+      // Portrait camZ 7.10 fits the full neural sphere + astrolabe rings inside 390px width
+      camera.position.z = asp < 0.82 ? 7.10 : 3.68;
       camera.updateProjectionMatrix();
     };
     updateCameraFraming(width, height);
@@ -593,13 +594,14 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
 
       const ring = new THREE.LineLoop(geo, mat);
       ring.frustumCulled = false;
+      // Armillary-style rings tilted vertically enough so 3D sphere never pokes past them
       ring.rotation.set(rotX, 0, rotZ);
       organismGroup.add(ring);
       return { ring, geo, mat };
     };
 
-    const ring1 = buildAstrolabeRing(1.10, 0.58, 0.32, 0.09, 0.0, 0.25);
-    const ring2 = buildAstrolabeRing(1.17, -0.82, -0.45, -0.065, 0.35, 0.78);
+    const ring1 = buildAstrolabeRing(1.06, 0.95, 0.55, 0.085, 0.0, 0.25);
+    const ring2 = buildAstrolabeRing(1.13, -0.95, -0.55, -0.062, 0.35, 0.78);
 
     // =========================================================================
     // LAYER 3: 185 LIVING 4-POINTED STAR-NEURONS (with Cursor Awakening)
@@ -739,7 +741,7 @@ export const LITOrbCanvas: React.FC<LITOrbCanvasProps> = ({
     const photonDummyPos = new Float32Array(photonCount * 3);
 
     for (let i = 0; i < photonCount; i++) {
-      photonParams[i * 4] = 0.35 + photonRand() * 0.73;
+      photonParams[i * 4] = 0.22 + photonRand() * 0.54;
       photonParams[i * 4 + 1] = (0.18 + photonRand() * 0.28) * (photonRand() > 0.5 ? 1 : -1);
       photonParams[i * 4 + 2] = photonRand() * Math.PI * 2;
       photonParams[i * 4 + 3] = (photonRand() - 0.5) * Math.PI;

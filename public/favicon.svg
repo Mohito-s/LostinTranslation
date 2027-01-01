@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="ring" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f9a8d4" />
+      <stop offset="50%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#f472b6" />
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff8f1" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#fde68a" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#06040a" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="16" cy="16" r="14.5" fill="#06040a" stroke="url(#ring)" stroke-width="1.6" />
+  <circle cx="16" cy="16" r="9.5" fill="url(#coreGlow)" />
+  <path
+    d="M16 5.5 C16.6 12.2 19.8 15.4 26.5 16 C19.8 16.6 16.6 19.8 16 26.5 C15.4 19.8 12.2 16.6 5.5 16 C12.2 15.4 15.4 12.2 16 5.5 Z"
+    fill="#fff6ec"
+  />
+  <circle cx="9.2" cy="9.4" r="1.05" fill="#f9a8d4" />
+  <circle cx="22.8" cy="9.6" r="0.9" fill="#fde68a" />
+  <circle cx="9.6" cy="22.6" r="0.85" fill="#fde68a" />
+  <circle cx="22.6" cy="22.4" r="1.0" fill="#f9a8d4" />
+</svg>

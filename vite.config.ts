@@ -16,8 +16,8 @@ export default defineConfig(() => {
           name: 'LostInTranslation',
           short_name: 'LIT',
           description: 'Cultural QA for AI translations',
-          theme_color: '#65a30d',
-          background_color: '#ffffff',
+          theme_color: '#050408',
+          background_color: '#050408',
           display: 'standalone',
           icons: [
             {src: '/pwa-192.png', sizes: '192x192', type: 'image/png'},
