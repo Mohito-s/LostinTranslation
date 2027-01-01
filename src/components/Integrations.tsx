@@ -383,7 +383,7 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
       <div className="relative text-center max-w-4xl mx-auto p-8 sm:p-10 rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03] backdrop-blur-2xl frosted-card shadow-2xl">
         <span className="relative inline-flex items-center gap-2 text-xs font-mono text-rose-200 bg-rose-400/10 border border-rose-300/25 rounded-full px-3.5 py-1.5 w-fit mx-auto mb-4">
           <Sparkles size={14} className="text-amber-300" />
-          § {isRu ? 'МультиСимбиоз и готовые интеграции' : 'MultiSymbiosis & Drop-in Integrations'}
+          {isRu ? 'ИИ-платформы и готовые интеграции' : 'AI Platforms & Drop-in Integrations'}
         </span>
 
         <h1 className="text-3xl sm:text-4xl md:text-5xl font-sans font-bold tracking-tight text-white mb-4">
@@ -398,12 +398,12 @@ export default function Integrations({ lang, onNavigateToDemo }: IntegrationsPro
         {/* Category Pills */}
         <div className="flex flex-wrap items-center justify-center gap-2 mt-8">
           {[
-            { id: 'all', labelRu: '§ Все экосистемы', labelEn: '§ All Ecosystems', icon: Layers },
-            { id: 'symbiosis', labelRu: '§ МультиСимбиоз ИИ', labelEn: '§ AI MultiSymbiosis', icon: Network },
-            { id: 'ai', labelRu: '§ SDK & Фреймворки', labelEn: '§ SDK & Frameworks', icon: Cpu },
-            { id: 'cicd', labelRu: '§ CI/CD & i18n', labelEn: '§ CI/CD & i18n', icon: GitBranch },
-            { id: 'support', labelRu: '§ CRM & Поддержка', labelEn: '§ Support & CRM', icon: Headphones },
-            { id: 'bots', labelRu: '§ Боты & Чат', labelEn: '§ Bots & Chat', icon: MessageSquare }
+            { id: 'all', labelRu: 'Все экосистемы', labelEn: 'All Ecosystems', icon: Layers },
+            { id: 'symbiosis', labelRu: 'ИИ-платформы', labelEn: 'AI Platforms', icon: Network },
+            { id: 'ai', labelRu: 'SDK & Фреймворки', labelEn: 'SDK & Frameworks', icon: Cpu },
+            { id: 'cicd', labelRu: 'CI/CD & i18n', labelEn: 'CI/CD & i18n', icon: GitBranch },
+            { id: 'support', labelRu: 'CRM & Поддержка', labelEn: 'Support & CRM', icon: Headphones },
+            { id: 'bots', labelRu: 'Боты & Чат', labelEn: 'Bots & Chat', icon: MessageSquare }
           ].map(cat => {
             const Icon = cat.icon;
             const isSelected = selectedCategory === cat.id;
